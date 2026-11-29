@@ -243,11 +243,48 @@ describe_current do
     end
   end
   describe "#polling_loop error backoff" do
-    # Drives polling_loop synchronously: the poll always errors and every
-    # recorded sleep stands in for the real one. The loop stops once three
-    # sleeps are recorded. Consecutive errors must double the backoff from
-    # backoff_min; resetting it after each sleep pinned every sleep at
-    # backoff_min, so the escalation never ran.
+    # Test double driving polling_loop single-threaded: it registers through the
+    # public register API but keeps the thread spawn a no-op, records the sleeps
+    # instead of sleeping, stops the loop after the third one and makes every
+    # poll raise. Consecutive errors must double the backoff from backoff_min;
+    # the old loop cleared the counter before the next poll, pinning every
+    # sleep at backoff_min, so the escalation never ran.
+    class BackoffPoller < WaterDrop::Polling::Poller
+      # Class-level ivars are not inherited; next_id needs its own counter.
+      @id_counter = 0
+
+      # @return [Array<Float>] the intervals the loop asked to sleep for
+      attr_reader :sleeps
+
+      def initialize
+        super
+        @sleeps = []
+      end
+
+      private
+
+      # register must only populate the registry so the test can drive
+      # polling_loop synchronously on the current thread.
+      def ensure_thread_running!
+        @thread = Thread.current
+      end
+
+      # A non-empty readable list keeps the loop past its empty-snapshot check;
+      # the select itself is replaced below, so the entries are never used.
+      def collect_readable_ios
+        [[nil], {}]
+      end
+
+      def poll_with_select(_readable_ios, _io_to_state)
+        raise StandardError, "poll boom"
+      end
+
+      def sleep(interval)
+        @sleeps << interval
+        @shutdown = true if @sleeps.size == 3
+      end
+    end
+
     it "doubles the backoff between consecutive poll errors" do
       old_min = WaterDrop::Polling::Config.config.backoff_min
       old_max = WaterDrop::Polling::Config.config.backoff_max
@@ -256,25 +293,11 @@ describe_current do
         config.backoff_max = 1_000
       end
 
-      poller = described_class.new
-      sleeps = []
-      fake_io = Object.new
-      fake_state = Object.new
-      error = StandardError.new("poll boom")
-
-      # A registered producer keeps the loop past its stop check; the stubs
-      # replace the FD collection and the blocking select.
-      poller.instance_variable_set(:@producers, { 1 => fake_state })
-      poller.define_singleton_method(:collect_readable_ios) { [[fake_io], { fake_io => fake_state }] }
-      poller.define_singleton_method(:poll_with_select) { |*_args| raise error }
-      poller.define_singleton_method(:sleep) do |sec|
-        sleeps << sec
-        poller.instance_variable_set(:@shutdown, true) if sleeps.size == 3
-      end
-
+      poller = BackoffPoller.new
+      poller.register(@producer, @client)
       poller.send(:polling_loop)
 
-      assert_equal([0.1, 0.2, 0.4], sleeps)
+      assert_equal([0.1, 0.2, 0.4], poller.sleeps)
     ensure
       WaterDrop::Polling::Config.setup do |config|
         config.backoff_min = old_min
