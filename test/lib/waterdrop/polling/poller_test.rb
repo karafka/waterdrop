@@ -249,8 +249,8 @@ describe_current do
     # poll raise. Consecutive errors must double the backoff from backoff_min;
     # the old loop cleared the counter before the next poll, pinning every
     # sleep at backoff_min, so the escalation never ran.
-    class BackoffPoller < WaterDrop::Polling::Poller
-      # Class-level ivars are not inherited; next_id needs its own counter.
+    backoff_poller_class = Class.new(WaterDrop::Polling::Poller) do
+      # Class-level ivars are not inherited; the inherited next_id needs its own counter.
       @id_counter = 0
 
       # @return [Array<Float>] the intervals the loop asked to sleep for
@@ -293,7 +293,7 @@ describe_current do
         config.backoff_max = 1_000
       end
 
-      poller = BackoffPoller.new
+      poller = backoff_poller_class.new
       poller.register(@producer, @client)
       poller.send(:polling_loop)
 
