@@ -260,11 +260,11 @@ describe_current do
       sleeps = []
       fake_io = Object.new
       fake_state = Object.new
-      error = StandardError.new('poll boom')
+      error = StandardError.new("poll boom")
 
       # A registered producer keeps the loop past its stop check; the stubs
       # replace the FD collection and the blocking select.
-      poller.instance_variable_set(:@producers, {1 => fake_state})
+      poller.instance_variable_set(:@producers, { 1 => fake_state })
       poller.define_singleton_method(:collect_readable_ios) { [[fake_io], { fake_io => fake_state }] }
       poller.define_singleton_method(:poll_with_select) { |*_args| raise error }
       poller.define_singleton_method(:sleep) do |sec|
