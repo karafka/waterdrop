@@ -242,6 +242,7 @@ describe_current do
       custom_poller.shutdown!
     end
   end
+
   describe "#polling_loop error backoff" do
     before do
       @old_backoff_min = WaterDrop::Polling::Config.config.backoff_min
@@ -259,8 +260,7 @@ describe_current do
 
     # Test double running the real polling thread: each poll takes the next outcome from a
     # script (:fail raises, :ok returns) and the loop stops once the script runs out. Sleeps are
-    # recorded instead of slept. Consecutive errors double the backoff from backoff_min up to
-    # backoff_max; a poll that completes resets it, so the next error starts at backoff_min.
+    # recorded instead of slept.
     #
     # @param outcomes [Array<Symbol>] :fail or :ok for each consecutive poll
     # @return [WaterDrop::Polling::Poller] poller running the given poll script
@@ -269,10 +269,8 @@ describe_current do
         # Class-level ivars are not inherited; the inherited next_id needs its own counter.
         @id_counter = 0
 
-        # @return [Array<Float>] the intervals the loop asked to sleep for
         attr_reader :sleeps
 
-        # @param outcomes [Array<Symbol>] :fail or :ok for each consecutive poll
         def initialize(outcomes)
           super()
           @outcomes = outcomes.dup

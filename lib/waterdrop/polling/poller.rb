@@ -221,11 +221,7 @@ module WaterDrop
             break
           end
 
-          # Apply backoff from previous error. The counter is NOT cleared here:
-          # clearing it before the next poll made every following error see a
-          # zero counter and restart at backoff_min, so the sleep never
-          # escalated past the minimum. It is cleared below, after a poll
-          # completes without raising.
+          # Apply backoff from previous error
           sleep(backoff_ms / 1_000.0) if backoff_ms > 0
 
           # Collect readable IOs (queue FDs)
