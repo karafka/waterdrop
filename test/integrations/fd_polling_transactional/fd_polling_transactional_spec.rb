@@ -16,6 +16,10 @@ TRANSACTION_COUNT = 10
 
 delivery_reports = []
 errors = []
+# Commit and close flush the producer, and librdkafka serves delivery callbacks on the flushing
+# thread too, so these callbacks run on the main thread and the poller thread at the same time.
+# Array#<< is not thread-safe on JRuby and lost a report without the mutex.
+mutex = Mutex.new
 
 producer = WaterDrop::Producer.new do |config|
   config.kafka = {
@@ -27,11 +31,11 @@ producer = WaterDrop::Producer.new do |config|
 end
 
 producer.monitor.subscribe("message.acknowledged") do |event|
-  delivery_reports << event[:offset]
+  mutex.synchronize { delivery_reports << event[:offset] }
 end
 
 producer.monitor.subscribe("error.occurred") do |event|
-  errors << event[:error].message
+  mutex.synchronize { errors << event[:error].message }
 end
 
 topic = generate_topic("fd-transactional")
@@ -47,7 +51,7 @@ TRANSACTION_COUNT.times do |tx_index|
     end
   end
 rescue => e
-  errors << e.message
+  mutex.synchronize { errors << e.message }
 end
 
 producer.close
