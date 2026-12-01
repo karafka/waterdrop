@@ -3,8 +3,6 @@
 # A client reload after an idempotent fatal error keeps the WaterDrop buffer. Messages buffered
 # through the producer or a variant are still in the buffer after the reload, no `buffer.purged`
 # event is emitted, and the next flush delivers them.
-#
-# The fatal error is injected with `WaterDrop::Producer::Testing#trigger_test_fatal_error`.
 
 require "waterdrop"
 require "waterdrop/producer/testing"

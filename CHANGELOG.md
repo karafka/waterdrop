@@ -1,7 +1,7 @@
 # WaterDrop changelog
 
 ## v2.10.13 (Unreleased)
-- [Fix] Keep the messages in the WaterDrop buffer (`buffer` / `buffer_many`, through the producer or a variant) when the producer reloads its client after a fatal error. The reload purged them with the librdkafka queue, so buffered messages, and a batch that a failed `flush_sync` in a transaction put back, were lost. The reload now purges only the librdkafka queue and no longer emits `buffer.purged`.
+- [Fix] Keep buffered messages (producer or variant, and a batch that a failed `flush_sync` in a transaction put back) across a client reload after a fatal error. The reload no longer emits `buffer.purged`.
 - [Fix] Let the `:fd` poller backoff escalate between consecutive polling errors. The backoff counter was cleared right after each sleep, so a poll that kept failing slept `backoff_min` every cycle instead of doubling toward `backoff_max`. It is now cleared only after a poll completes without raising.
 
 ## v2.10.12 (2026-11-25)
