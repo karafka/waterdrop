@@ -819,9 +819,11 @@ module WaterDrop
 
     # Reloads the client
     # @note This should be used only within proper mutexes internally
+    # @note It purges only the librdkafka queue. Messages in the WaterDrop buffer are kept, so
+    #   they can be flushed with the new client.
     def reload!
       @client.flush(current_variant.max_wait_timeout)
-      purge
+      @client.purge
       # Unregister from poller before closing if fiber polling is enabled
       unregister_from_poller
       @client.close
