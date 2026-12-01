@@ -3,7 +3,7 @@ PATH
   specs:
     waterdrop (2.10.13)
       karafka-core (>= 2.6.8, < 3.0.0)
-      karafka-rdkafka (>= 0.32.0)
+      karafka-rdkafka (>= 0.32.3)
       zeitwerk (~> 2.3)
 
 GEM
@@ -16,7 +16,7 @@ GEM
     karafka-core (2.6.8)
       karafka-rdkafka (>= 0.20.0)
       logger (>= 1.6.0)
-    karafka-rdkafka (0.32.0)
+    karafka-rdkafka (0.32.3)
       ffi (~> 1.17.1)
       json (> 2.0)
       logger
@@ -57,7 +57,7 @@ CHECKSUMS
   ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
   json (3.1.0) sha256=3ce7ccf8fde58960177a3a756c31f292a4c1e1dedee884547096a5b0604e3bd8
   karafka-core (2.6.8) sha256=6a1fdacedc89148068db8f89550925d7ee5f1781fbed12374e92530a7db424ce
-  karafka-rdkafka (0.32.0) sha256=07983e15df25e69c958b991fe50ea85f2b6170821816eb05248f77a9de7ffa2b
+  karafka-rdkafka (0.32.3) sha256=db76154e98ac830b89fc03868a434ced080a40367039b4d0aa66361c3da2ca9a
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
   mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
   minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
