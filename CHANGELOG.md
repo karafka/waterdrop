@@ -1,6 +1,7 @@
 # WaterDrop changelog
 
 ## v2.10.13 (Unreleased)
+- [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.
 - [Fix] Let the `:fd` poller backoff escalate between consecutive polling errors. The backoff counter was cleared right after each sleep, so a poll that kept failing slept `backoff_min` every cycle instead of doubling toward `backoff_max`. It is now cleared only after a poll completes without raising.
 
 ## v2.10.12 (2026-11-25)
