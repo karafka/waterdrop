@@ -9,11 +9,11 @@ PATH
 GEM
   remote: https://rubygems.org/
   specs:
-    connection_pool (3.0.2)
+    connection_pool (3.0.3)
     drb (2.2.3)
     ffi (1.17.4)
     json (3.1.0)
-    karafka-core (2.6.8)
+    karafka-core (2.6.9)
       karafka-rdkafka (>= 0.20.0)
       logger (>= 1.6.0)
     karafka-rdkafka (0.32.3)
@@ -52,11 +52,11 @@ DEPENDENCIES
   zeitwerk (~> 2.8.0)
 
 CHECKSUMS
-  connection_pool (3.0.2) sha256=33fff5ba71a12d2aa26cb72b1db8bba2a1a01823559fb01d29eb74c286e62e0a
+  connection_pool (3.0.3) sha256=e0f8ee3ee0039396753e06e8a2dde0ef028e40f7df29e97f57da7577c489cb5e
   drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
   ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
   json (3.1.0) sha256=3ce7ccf8fde58960177a3a756c31f292a4c1e1dedee884547096a5b0604e3bd8
-  karafka-core (2.6.8) sha256=6a1fdacedc89148068db8f89550925d7ee5f1781fbed12374e92530a7db424ce
+  karafka-core (2.6.9) sha256=af621329eec711dbb6e6f1921e2c78a8e41ab34e33e299de4b9f2207557bed0c
   karafka-rdkafka (0.32.3) sha256=db76154e98ac830b89fc03868a434ced080a40367039b4d0aa66361c3da2ca9a
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
   mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
