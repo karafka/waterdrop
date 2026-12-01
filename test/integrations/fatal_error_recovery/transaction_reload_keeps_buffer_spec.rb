@@ -2,8 +2,8 @@
 
 # A client reload after a transactional fatal error keeps the WaterDrop buffer. Messages
 # buffered through the producer or a variant, and a batch that a failed `flush_sync` inside a
-# transaction puts back, are still in the buffer after the reload and are delivered by the next
-# flush.
+# transaction puts back, are still in the buffer after the reload, no `buffer.purged` event is
+# emitted, and the next flush delivers them.
 #
 # Fencing with `non_reloadable_errors = []` triggers the reload.
 
@@ -51,24 +51,26 @@ def committed_payloads(topic_name)
   payloads
 end
 
-# Fences the first producer of the pair and returns it with its reload events
+# Fences the first producer of the pair and returns it with its reload and buffer purge events
 def fenced_pair(topic_name)
   transactional_id = "reload-keeps-buffer-#{SecureRandom.uuid}"
   producer = build_producer(transactional_id)
   fencer = build_producer(transactional_id)
   reloads = []
+  buffer_purges = []
   producer.monitor.subscribe("producer.reloaded") { |event| reloads << event }
+  producer.monitor.subscribe("buffer.purged") { |event| buffer_purges << event }
 
   producer.transaction { producer.produce_sync(topic: topic_name, payload: "warmup") }
   fencer.transaction { fencer.produce_sync(topic: topic_name, payload: "fencer") }
   fencer.close
 
-  [producer, reloads]
+  [producer, reloads, buffer_purges]
 end
 
 # Messages buffered before an unrelated transaction fails with a fatal error
 topic_name = generate_topic("reload-keeps-buffer")
-producer, reloads = fenced_pair(topic_name)
+producer, reloads, buffer_purges = fenced_pair(topic_name)
 
 producer.buffer(topic: topic_name, payload: "buffered")
 producer
@@ -83,6 +85,7 @@ rescue Rdkafka::RdkafkaError => e
 end
 
 exit(1) unless reloads.size == 1
+exit(1) unless buffer_purges.empty?
 exit(1) unless producer.messages.map { |message| message[:payload] } == %w[buffered buffered-variant]
 
 producer.flush_sync
@@ -92,7 +95,7 @@ exit(1) unless (committed_payloads(topic_name) & %w[buffered buffered-variant]).
 
 # A batch that a failed `flush_sync` inside a transaction puts back into the buffer
 topic_name = generate_topic("reload-keeps-requeued")
-producer, reloads = fenced_pair(topic_name)
+producer, reloads, buffer_purges = fenced_pair(topic_name)
 
 producer.buffer_many([{ topic: topic_name, payload: "b1" }, { topic: topic_name, payload: "b2" }])
 
@@ -104,6 +107,7 @@ rescue Rdkafka::RdkafkaError => e
 end
 
 exit(1) unless reloads.size == 1
+exit(1) unless buffer_purges.empty?
 exit(1) unless producer.messages.map { |message| message[:payload] } == %w[b1 b2]
 
 producer.flush_sync
