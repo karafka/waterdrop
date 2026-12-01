@@ -222,10 +222,7 @@ module WaterDrop
           end
 
           # Apply backoff from previous error
-          if backoff_ms > 0
-            sleep(backoff_ms / 1_000.0)
-            backoff_ms = 0
-          end
+          sleep(backoff_ms / 1_000.0) if backoff_ms > 0
 
           # Collect readable IOs (queue FDs)
           readable_ios, io_to_state = collect_readable_ios
@@ -235,6 +232,9 @@ module WaterDrop
           next if readable_ios.empty?
 
           poll_with_select(readable_ios, io_to_state)
+          # A poll ran to completion: the error streak is over, so the next
+          # error backs off from the minimum again.
+          backoff_ms = 0
         rescue => e
           # Report error and apply exponential backoff to prevent spam
           broadcast_error("poller.polling_loop", e)
