@@ -35,16 +35,13 @@ end
 producer.produce_sync(topic: topic, payload: "x")
 
 failing = true
+original_events_poll_nb_each = producer.client.method(:events_poll_nb_each)
 
-producer.client.singleton_class.prepend(
-  Module.new do
-    define_method(:events_poll_nb_each) do |*args, &block|
-      raise StandardError, "poll failure" if failing
+producer.client.define_singleton_method(:events_poll_nb_each) do |*args, &block|
+  raise StandardError, "poll failure" if failing
 
-      super(*args, &block)
-    end
-  end
-)
+  original_events_poll_nb_each.call(*args, &block)
+end
 
 if poll_errors.pop(timeout: 5).nil?
   warn "FAIL: poller did not report a polling error"

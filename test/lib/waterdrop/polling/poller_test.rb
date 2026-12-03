@@ -330,9 +330,9 @@ describe_current do
 
   describe "#polling_loop error backoff wait" do
     before do
-      @old_poller_config = WaterDrop::Polling::Config.config.to_h.slice(
-        :poll_timeout, :backoff_min, :backoff_max
-      )
+      @old_poll_timeout = WaterDrop::Polling::Config.config.poll_timeout
+      @old_backoff_min = WaterDrop::Polling::Config.config.backoff_min
+      @old_backoff_max = WaterDrop::Polling::Config.config.backoff_max
 
       @errors = []
       errors_mutex = Mutex.new
@@ -350,7 +350,9 @@ describe_current do
       @backoff_poller&.shutdown!
 
       WaterDrop::Polling::Config.setup do |config|
-        @old_poller_config.each { |name, value| config.public_send("#{name}=", value) }
+        config.poll_timeout = @old_poll_timeout
+        config.backoff_min = @old_backoff_min
+        config.backoff_max = @old_backoff_max
       end
     end
 
