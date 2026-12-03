@@ -261,8 +261,8 @@ module WaterDrop
         close_all_states unless clean_exit
       end
 
-      # Sleeps the error backoff, returning early once a producer signals close or the poller shuts
-      # down, so `unregister` does not wait up to `backoff_max` during an error streak
+      # Sleeps the error backoff, returning early on shutdown or once per producer close, so
+      # `unregister` does not wait up to `backoff_max` during an error streak
       # @param backoff_ms [Integer] backoff in milliseconds
       def backoff_sleep(backoff_ms)
         deadline = monotonic_now + backoff_ms
@@ -270,7 +270,10 @@ module WaterDrop
         @mutex.synchronize do
           loop do
             break if @shutdown
-            break if @producers.each_value.any?(&:closing?)
+
+            close_wakeup = false
+            @producers.each_value { |state| close_wakeup = true if state.take_close_wakeup }
+            break if close_wakeup
 
             remaining_ms = deadline - monotonic_now
             break if remaining_ms <= 0

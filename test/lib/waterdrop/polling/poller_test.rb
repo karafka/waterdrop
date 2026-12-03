@@ -390,6 +390,25 @@ describe_current do
       assert_equal(1, @errors.size)
     end
 
+    it "keeps the backoff while a close keeps failing" do
+      @client.queue_size = 1
+      start_failing_poller(300)
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 1 }, "poller did not fail")
+
+      closing = Thread.new { @backoff_poller.unregister(@producer) }
+      first = @errors.size
+
+      assert(wait_until(interval: 0.01) { @errors.size >= first + 4 }, "close did not keep failing")
+
+      @errors.drop(first).each_cons(2) do |prev, curr|
+        assert_operator(curr - prev, :>=, 0.29)
+      end
+
+      @backoff_poller.shutdown!
+      closing.join(5)
+    end
+
     it "shuts down without waiting out the backoff" do
       start_failing_poller(10_000)
 
