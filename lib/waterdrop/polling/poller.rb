@@ -50,6 +50,8 @@ module WaterDrop
       def initialize
         @id = self.class.next_id
         @mutex = Mutex.new
+        # Wakes the polling thread from its error backoff on close or shutdown
+        @wakeup = ConditionVariable.new
         @producers = {}
         @thread = nil
         @shutdown = false
@@ -85,7 +87,10 @@ module WaterDrop
       # Shuts down the poller and resets state
       # @note This is primarily for testing to reset singleton state between tests
       def shutdown!
-        @mutex.synchronize { @shutdown = true }
+        @mutex.synchronize do
+          @shutdown = true
+          @wakeup.signal
+        end
 
         thread = @thread
         if thread&.alive?
@@ -150,6 +155,7 @@ module WaterDrop
 
         # Signal the poller thread to handle removal
         state.signal_close
+        @mutex.synchronize { @wakeup.signal }
 
         # Wait for the state to be fully closed by the poller thread
         # This prevents race conditions where a new registration with the same
@@ -173,6 +179,7 @@ module WaterDrop
 
         # Reset state after fork - parent's thread and producers are not valid in child
         @mutex = Mutex.new
+        @wakeup = ConditionVariable.new
         @producers = {}
         @thread = nil
         @shutdown = false
@@ -222,7 +229,7 @@ module WaterDrop
           end
 
           # Apply backoff from previous error
-          sleep(backoff_ms / 1_000.0) if backoff_ms > 0
+          backoff_sleep(backoff_ms) if backoff_ms > 0
 
           # Collect readable IOs (queue FDs)
           readable_ios, io_to_state = collect_readable_ios
@@ -252,6 +259,28 @@ module WaterDrop
         # escaped the loop) can leave producers registered with callers blocked in `unregister`;
         # release those so they don't hang.
         close_all_states unless clean_exit
+      end
+
+      # Sleeps the error backoff, returning early on shutdown or once per producer close, so
+      # `unregister` does not wait up to `backoff_max` during an error streak
+      # @param backoff_ms [Integer] backoff in milliseconds
+      def backoff_sleep(backoff_ms)
+        deadline = monotonic_now + backoff_ms
+
+        @mutex.synchronize do
+          loop do
+            break if @shutdown
+
+            close_wakeup = false
+            @producers.each_value { |state| close_wakeup = true if state.take_close_wakeup }
+            break if close_wakeup
+
+            remaining_ms = deadline - monotonic_now
+            break if remaining_ms <= 0
+
+            @wakeup.wait(@mutex, remaining_ms / 1_000.0)
+          end
+        end
       end
 
       # Broadcasts an error to all registered producers' monitors
