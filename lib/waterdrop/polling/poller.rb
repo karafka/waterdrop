@@ -89,7 +89,7 @@ module WaterDrop
       # @note This is primarily for testing to reset singleton state between tests
       def shutdown!
         @mutex.synchronize { @shutdown = true }
-        @wakeup.push(true, timeout: 0)
+        push_wakeup
 
         thread = @thread
         if thread&.alive?
@@ -154,7 +154,7 @@ module WaterDrop
 
         # Signal the poller thread to handle removal
         state.signal_close
-        @wakeup.push(true, timeout: 0)
+        push_wakeup
 
         # Wait for the state to be fully closed by the poller thread
         # This prevents race conditions where a new registration with the same
@@ -265,6 +265,14 @@ module WaterDrop
       # @param backoff_ms [Integer] backoff in milliseconds
       def backoff_sleep(backoff_ms)
         @wakeup.pop(timeout: backoff_ms / 1_000.0)
+      end
+
+      # Pushes a wakeup token without blocking. A full queue drops it: the stored token already
+      # ends the next backoff
+      def push_wakeup
+        @wakeup.push(true, true)
+      rescue ThreadError
+        nil
       end
 
       # Broadcasts an error to all registered producers' monitors
