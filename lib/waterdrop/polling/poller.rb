@@ -50,7 +50,8 @@ module WaterDrop
       def initialize
         @id = self.class.next_id
         @mutex = Mutex.new
-        # Wakeup tokens from close or shutdown, each one ends one error backoff early
+        # Wakeup token from close or shutdown, ends one error backoff early. Holds at most one
+        # token, so closes outside an error streak skip at most one later backoff
         @wakeup = Queue.new
         @producers = {}
         @thread = nil
@@ -88,7 +89,7 @@ module WaterDrop
       # @note This is primarily for testing to reset singleton state between tests
       def shutdown!
         @mutex.synchronize { @shutdown = true }
-        @wakeup << true
+        @wakeup << true if @wakeup.empty?
 
         thread = @thread
         if thread&.alive?
@@ -153,7 +154,7 @@ module WaterDrop
 
         # Signal the poller thread to handle removal
         state.signal_close
-        @wakeup << true
+        @wakeup << true if @wakeup.empty?
 
         # Wait for the state to be fully closed by the poller thread
         # This prevents race conditions where a new registration with the same

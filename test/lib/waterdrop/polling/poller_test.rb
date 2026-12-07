@@ -411,6 +411,44 @@ describe_current do
       closing.join(5)
     end
 
+    it "keeps the backoff of a later error streak after many closes" do
+      failing = false
+      @client.define_singleton_method(:events_poll_nb_each) do |*|
+        raise StandardError, "poll boom" if failing
+      end
+      start_failing_poller(300)
+
+      20.times do
+        @backoff_poller.unregister(@producer)
+        @backoff_poller.register(@producer, @client)
+      end
+
+      failing = true
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 4 }, "poller did not keep failing")
+
+      @errors.drop(1).each_cons(2) { |prev, curr| assert_operator(curr - prev, :>=, 0.29) }
+    end
+
+    it "keeps the backoff of a later error streak after many shutdowns" do
+      failing = false
+      @client.define_singleton_method(:events_poll_nb_each) do |*|
+        raise StandardError, "poll boom" if failing
+      end
+      start_failing_poller(300)
+
+      20.times do
+        @backoff_poller.shutdown!
+        @backoff_poller.register(@producer, @client)
+      end
+
+      failing = true
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 4 }, "poller did not keep failing")
+
+      @errors.drop(1).each_cons(2) { |prev, curr| assert_operator(curr - prev, :>=, 0.29) }
+    end
+
     it "shuts down without waiting out the backoff" do
       start_failing_poller(10_000)
 
