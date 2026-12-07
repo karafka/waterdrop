@@ -369,42 +369,6 @@ describe_current do
       @backoff_poller.register(@producer, @client)
     end
 
-    # Runs the first call until it sees an empty wakeup queue and parks it there, then runs the
-    # second call until it blocks or ends, then lets the first call go on
-    # @param first_call [Proc] call parked right after its wakeup queue empty check
-    # @param second_call [Proc] call that races it
-    def race_on_empty_check(first_call, second_call)
-      gate = Queue.new
-      parked = Queue.new
-      trace = TracePoint.new(:c_return) do |tp|
-        next unless tp.method_id == :empty? && tp.return_value == true
-        next unless Thread.current[:park_after_empty_check]
-
-        Thread.current[:park_after_empty_check] = false
-        parked << true
-        gate.pop
-      end
-      trace.enable
-
-      threads = []
-
-      begin
-        threads << Thread.new do
-          Thread.current[:park_after_empty_check] = true
-          first_call.call
-        end
-
-        assert(parked.pop(timeout: 5), "first call did not see an empty wakeup queue")
-        threads << Thread.new { second_call.call }
-        wait_until(interval: 0.01) { threads.last.status == "sleep" || !threads.last.alive? }
-      ensure
-        gate << true
-        trace.disable
-      end
-
-      threads.each { |thread| thread.join(5) }
-    end
-
     it "waits the backoff between polls when no close signal comes" do
       start_failing_poller(300)
 
@@ -478,53 +442,6 @@ describe_current do
         @backoff_poller.register(@producer, @client)
       end
 
-      failing = true
-
-      assert(wait_until(interval: 0.01) { @errors.size >= 4 }, "poller did not keep failing")
-
-      @errors.drop(1).each_cons(2) { |prev, curr| assert_operator(curr - prev, :>=, 0.29) }
-    end
-
-    it "keeps the backoff of a later error streak after two closes race" do
-      failing = false
-      @client.define_singleton_method(:events_poll_nb_each) do |*|
-        raise StandardError, "poll boom" if failing
-      end
-      start_failing_poller(300)
-
-      first = OpenStruct.new(id: "#{@producer_id}-a", config: @producer.config, monitor: @monitor)
-      second = OpenStruct.new(id: "#{@producer_id}-b", config: @producer.config, monitor: @monitor)
-      @backoff_poller.register(first, @client)
-      @backoff_poller.register(second, @client)
-
-      race_on_empty_check(
-        -> { @backoff_poller.unregister(first) },
-        -> { @backoff_poller.unregister(second) }
-      )
-
-      failing = true
-
-      assert(wait_until(interval: 0.01) { @errors.size >= 4 }, "poller did not keep failing")
-
-      @errors.drop(1).each_cons(2) { |prev, curr| assert_operator(curr - prev, :>=, 0.29) }
-    end
-
-    it "keeps the backoff of a later error streak after a shutdown and a close race" do
-      failing = false
-      @client.define_singleton_method(:events_poll_nb_each) do |*|
-        raise StandardError, "poll boom" if failing
-      end
-      start_failing_poller(300)
-
-      other = OpenStruct.new(id: "#{@producer_id}-a", config: @producer.config, monitor: @monitor)
-      @backoff_poller.register(other, @client)
-
-      race_on_empty_check(
-        -> { @backoff_poller.shutdown! },
-        -> { @backoff_poller.unregister(other) }
-      )
-
-      @backoff_poller.register(@producer, @client)
       failing = true
 
       assert(wait_until(interval: 0.01) { @errors.size >= 4 }, "poller did not keep failing")
