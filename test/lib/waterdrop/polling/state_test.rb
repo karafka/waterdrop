@@ -193,19 +193,6 @@ describe_current do
     end
   end
 
-  describe "#take_close_wakeup" do
-    it "returns false when not closing" do
-      refute(@state.take_close_wakeup)
-    end
-
-    it "returns true only once after signal_close" do
-      @state.signal_close
-
-      assert(@state.take_close_wakeup)
-      refute(@state.take_close_wakeup)
-    end
-  end
-
   describe "#drain" do
     it "drains all data from the queue pipe" do
       3.times { @state.signal_continue }

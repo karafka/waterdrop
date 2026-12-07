@@ -42,8 +42,6 @@ module WaterDrop
 
         # Closing flag - set by signal_close, checked by poller
         @closing = false
-        # Set once the poller error backoff was cut short for this close
-        @close_wakeup_taken = false
 
         # Latch for synchronizing close operations
         @close_latch = Latch.new
@@ -125,16 +123,6 @@ module WaterDrop
       # @return [Boolean] whether this producer is being closed
       def closing?
         @closing
-      end
-
-      # Lets the poller end its error backoff once per close. Later backoffs during the same close
-      # run in full, so a close that keeps failing does not stop the backoff
-      # @return [Boolean] true the first time it is called after signal_close, false otherwise
-      def take_close_wakeup
-        return false unless @closing
-        return false if @close_wakeup_taken
-
-        @close_wakeup_taken = true
       end
 
       # Closes all resources and signals any waiters
