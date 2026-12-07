@@ -430,6 +430,28 @@ describe_current do
       @errors.drop(1).each_cons(2) { |prev, curr| assert_operator(curr - prev, :>=, 0.29) }
     end
 
+    it "keeps the backoff of a later error streak after concurrent closes" do
+      failing = false
+      @client.define_singleton_method(:events_poll_nb_each) do |*|
+        raise StandardError, "poll boom" if failing
+      end
+      start_failing_poller(300)
+      @backoff_poller.unregister(@producer)
+
+      producers = Array.new(8) do |i|
+        OpenStruct.new(id: "#{@producer_id}-#{i}", config: @producer.config, monitor: @monitor)
+      end
+      producers.each { |producer| @backoff_poller.register(producer, @client) }
+      producers.map { |producer| Thread.new { @backoff_poller.unregister(producer) } }.each(&:join)
+
+      @backoff_poller.register(@producer, @client)
+      failing = true
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 4 }, "poller did not keep failing")
+
+      @errors.drop(1).each_cons(2) { |prev, curr| assert_operator(curr - prev, :>=, 0.29) }
+    end
+
     it "keeps the backoff of a later error streak after many shutdowns" do
       failing = false
       @client.define_singleton_method(:events_poll_nb_each) do |*|
