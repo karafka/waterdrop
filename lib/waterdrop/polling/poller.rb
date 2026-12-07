@@ -50,8 +50,7 @@ module WaterDrop
       def initialize
         @id = self.class.next_id
         @mutex = Mutex.new
-        # Holds at most one wakeup token: a push to a full queue is dropped, so closes outside an
-        # error streak skip at most one later backoff
+        # Closes outside an error streak skip at most one later backoff
         @wakeup = SizedQueue.new(1)
         @producers = {}
         @thread = nil
