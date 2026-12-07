@@ -44,7 +44,6 @@ producer.client.define_singleton_method(:events_poll_nb_each) do |*args, &block|
 end
 
 if poll_errors.pop(timeout: 5).nil?
-  warn "FAIL: poller did not report a polling error"
   exit(1)
 end
 
@@ -57,11 +56,9 @@ producer.close
 elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
 
 unless elapsed < 5
-  warn "FAIL: close took #{elapsed.round(2)} s during a #{BACKOFF_MS} ms error backoff"
   exit(1)
 end
 
 unless producer.status.closed?
-  warn "FAIL: producer is not closed"
   exit(1)
 end
