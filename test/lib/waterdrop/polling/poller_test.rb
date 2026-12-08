@@ -433,7 +433,8 @@ describe_current do
 
       assert(closing.join(2), "unregister did not return")
       assert_equal(0, @backoff_poller.count)
-      assert_equal(2, @errors.size)
+      # The drain error is reported after the close releases unregister
+      assert(wait_until(interval: 0.01) { @errors.size == 2 }, "drain error not reported")
     end
 
     it "releases unregister while polls of another producer keep raising" do
