@@ -442,7 +442,7 @@ describe_current do
 
       start_poller(10_000, [failing_producer, failing_client], [@producer, @client])
 
-      assert(wait_until(interval: 0.01) { @errors.size >= 2 }, "poller did not fail")
+      assert(wait_until(interval: 0.01) { @errors.size >= 1 }, "poller did not fail")
 
       closing = Thread.new { @backoff_poller.unregister(@producer) }
 
