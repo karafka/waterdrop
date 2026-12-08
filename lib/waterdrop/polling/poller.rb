@@ -50,6 +50,8 @@ module WaterDrop
       def initialize
         @id = self.class.next_id
         @mutex = Mutex.new
+        # Closes outside an error streak skip at most one later backoff
+        @wakeup = SizedQueue.new(1)
         @producers = {}
         @thread = nil
         @shutdown = false
@@ -86,6 +88,7 @@ module WaterDrop
       # @note This is primarily for testing to reset singleton state between tests
       def shutdown!
         @mutex.synchronize { @shutdown = true }
+        push_wakeup
 
         thread = @thread
         if thread&.alive?
@@ -150,6 +153,7 @@ module WaterDrop
 
         # Signal the poller thread to handle removal
         state.signal_close
+        push_wakeup
 
         # Wait for the state to be fully closed by the poller thread
         # This prevents race conditions where a new registration with the same
@@ -173,6 +177,7 @@ module WaterDrop
 
         # Reset state after fork - parent's thread and producers are not valid in child
         @mutex = Mutex.new
+        @wakeup = SizedQueue.new(1)
         @producers = {}
         @thread = nil
         @shutdown = false
@@ -222,7 +227,7 @@ module WaterDrop
           end
 
           # Apply backoff from previous error
-          sleep(backoff_ms / 1_000.0) if backoff_ms > 0
+          backoff_sleep(backoff_ms) if backoff_ms > 0
 
           # Collect readable IOs (queue FDs)
           readable_ios, io_to_state = collect_readable_ios
@@ -252,6 +257,21 @@ module WaterDrop
         # escaped the loop) can leave producers registered with callers blocked in `unregister`;
         # release those so they don't hang.
         close_all_states unless clean_exit
+      end
+
+      # Sleeps the error backoff, returning early when `unregister` or `shutdown!` pushes a
+      # wakeup token. One token ends one backoff, so a close that keeps failing still backs off
+      # @param backoff_ms [Integer] backoff in milliseconds
+      def backoff_sleep(backoff_ms)
+        @wakeup.pop(timeout: backoff_ms / 1_000.0)
+      end
+
+      # Pushes a wakeup token without blocking. A full queue drops it: the stored token already
+      # ends the next backoff
+      def push_wakeup
+        @wakeup.push(true, true)
+      rescue ThreadError
+        nil
       end
 
       # Broadcasts an error to all registered producers' monitors

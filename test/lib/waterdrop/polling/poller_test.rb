@@ -292,8 +292,8 @@ describe_current do
           end
         end
 
-        def sleep(interval)
-          @sleeps << interval
+        def backoff_sleep(backoff_ms)
+          @sleeps << (backoff_ms / 1_000.0)
         end
       end.new(outcomes)
     end
@@ -325,6 +325,141 @@ describe_current do
 
     it "caps the backoff at backoff_max" do
       assert_equal([0.1, 0.2, 0.3, 0.3], run_polls(%i[fail fail fail fail], backoff_max: 300))
+    end
+  end
+
+  describe "#polling_loop error backoff wait" do
+    before do
+      @old_poll_timeout = WaterDrop::Polling::Config.config.poll_timeout
+      @old_backoff_min = WaterDrop::Polling::Config.config.backoff_min
+      @old_backoff_max = WaterDrop::Polling::Config.config.backoff_max
+
+      @errors = []
+      errors_mutex = Mutex.new
+      errors = @errors
+      @monitor.define_singleton_method(:instrument) do |event, **payload|
+        next unless event == "error.occurred"
+
+        errors_mutex.synchronize { errors << Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+      end
+
+      @client.define_singleton_method(:events_poll_nb_each) { |*| raise StandardError, "poll boom" }
+    end
+
+    after do
+      @backoff_poller&.shutdown!
+
+      WaterDrop::Polling::Config.setup do |config|
+        config.poll_timeout = @old_poll_timeout
+        config.backoff_min = @old_backoff_min
+        config.backoff_max = @old_backoff_max
+      end
+    end
+
+    # Starts a poller whose every poll raises, so it stays in an error streak
+    # @param backoff [Integer] backoff_min and backoff_max in ms
+    def start_failing_poller(backoff)
+      WaterDrop::Polling::Config.setup do |config|
+        config.poll_timeout = 10
+        config.backoff_min = backoff
+        config.backoff_max = backoff
+      end
+
+      @backoff_poller = described_class.new
+      @backoff_poller.register(@producer, @client)
+    end
+
+    it "waits the backoff between polls when no close signal comes" do
+      start_failing_poller(300)
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 3 }, "poller did not keep failing")
+
+      @errors.each_cons(2) { |prev, curr| assert_operator(curr - prev, :>=, 0.29) }
+    end
+
+    it "returns from unregister without waiting out the backoff" do
+      start_failing_poller(10_000)
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 1 }, "poller did not fail")
+      # Let the polling thread enter its backoff wait
+      sleep(0.2)
+
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      @backoff_poller.unregister(@producer)
+
+      assert_operator(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2)
+      assert_equal(0, @backoff_poller.count)
+      assert_equal(1, @errors.size)
+    end
+
+    it "keeps the backoff while a close keeps failing" do
+      @client.queue_size = 1
+      start_failing_poller(300)
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 1 }, "poller did not fail")
+
+      closing = Thread.new { @backoff_poller.unregister(@producer) }
+      first = @errors.size
+
+      assert(wait_until(interval: 0.01) { @errors.size >= first + 4 }, "close did not keep failing")
+
+      @errors.drop(first).each_cons(2) do |prev, curr|
+        assert_operator(curr - prev, :>=, 0.29)
+      end
+
+      @backoff_poller.shutdown!
+      closing.join(5)
+    end
+
+    it "keeps the backoff of a later error streak after many closes" do
+      failing = false
+      @client.define_singleton_method(:events_poll_nb_each) do |*|
+        raise StandardError, "poll boom" if failing
+      end
+      start_failing_poller(300)
+
+      20.times do
+        @backoff_poller.unregister(@producer)
+        @backoff_poller.register(@producer, @client)
+      end
+
+      failing = true
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 4 }, "poller did not keep failing")
+
+      @errors.drop(1).each_cons(2) { |prev, curr| assert_operator(curr - prev, :>=, 0.29) }
+    end
+
+    it "keeps the backoff of a later error streak after many shutdowns" do
+      failing = false
+      @client.define_singleton_method(:events_poll_nb_each) do |*|
+        raise StandardError, "poll boom" if failing
+      end
+      start_failing_poller(300)
+
+      20.times do
+        @backoff_poller.shutdown!
+        @backoff_poller.register(@producer, @client)
+      end
+
+      failing = true
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 4 }, "poller did not keep failing")
+
+      @errors.drop(1).each_cons(2) { |prev, curr| assert_operator(curr - prev, :>=, 0.29) }
+    end
+
+    it "shuts down without waiting out the backoff" do
+      start_failing_poller(10_000)
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 1 }, "poller did not fail")
+      sleep(0.2)
+
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      @backoff_poller.shutdown!
+
+      assert_operator(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2)
+      refute_predicate(@backoff_poller, :alive?)
     end
   end
 end
