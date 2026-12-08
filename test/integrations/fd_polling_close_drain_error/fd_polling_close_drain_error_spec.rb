@@ -55,7 +55,7 @@ unless producer.status.closed?
   exit(1)
 end
 
-unless poll_errors.size >= 1
+if poll_errors.pop(timeout: 5).nil?
   exit(1)
 end
 
