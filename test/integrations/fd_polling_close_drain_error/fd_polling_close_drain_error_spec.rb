@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Closing an FD polling producer whose poller cannot drain its event queue must still finish.
-# The close reports the drain error as `error.occurred` and does not wait for polls to succeed.
+# The close reports each drain error as `error.occurred` and stops retrying after a bounded number
+# of failed drains.
 #
 # Every poll of the producer raises and its queue never empties. The close must finish within a
 # few seconds, with the producer closed and the poller stopped.
@@ -9,11 +10,9 @@
 require "waterdrop"
 
 BOOTSTRAP_SERVERS = ENV.fetch("BOOTSTRAP_SERVERS", "127.0.0.1:9092")
-BACKOFF_MS = 10_000
-
 WaterDrop::Polling::Config.setup do |config|
-  config.backoff_min = BACKOFF_MS
-  config.backoff_max = BACKOFF_MS
+  config.backoff_min = 100
+  config.backoff_max = 200
   config.poll_timeout = 100
 end
 

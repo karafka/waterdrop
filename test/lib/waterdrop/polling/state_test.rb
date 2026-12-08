@@ -193,6 +193,12 @@ describe_current do
     end
   end
 
+  describe "#drain_failed!" do
+    it "counts each failed drain" do
+      assert_equal([1, 2, 3], Array.new(3) { @state.drain_failed! })
+    end
+  end
+
   describe "#drain" do
     it "drains all data from the queue pipe" do
       3.times { @state.signal_continue }

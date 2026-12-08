@@ -27,6 +27,11 @@ module WaterDrop
       # to avoid race conditions with lazy initialization
       ID_MUTEX = Mutex.new
 
+      # Failed close drains after which a closing producer is closed without a full drain
+      CLOSE_DRAIN_ATTEMPTS = 5
+
+      private_constant :CLOSE_DRAIN_ATTEMPTS
+
       # Counter for generating unique poller IDs
       @id_counter = 0
 
@@ -234,7 +239,11 @@ module WaterDrop
 
           # Closes run before any poll: their pipe byte may be drained already and polls of other
           # producers may keep raising
-          close_pending_states if @closes_pending
+          if @closes_pending
+            # Errors are reported to the cached states, so they must include the closing ones
+            collect_readable_ios
+            close_pending_states
+          end
 
           # Collect readable IOs (queue FDs)
           readable_ios, io_to_state = collect_readable_ios
@@ -402,27 +411,47 @@ module WaterDrop
         # Producer was closed, will be cleaned up
       end
 
-      # Handles closes requested by `unregister`
+      # Handles closes requested by `unregister`. Every pending close runs before the first error
+      # is raised, so one failing close does not hold the others for a backoff
       def close_pending_states
         @closes_pending = false
+        errors = []
 
         @mutex.synchronize { @producers.values.select(&:closing?) }.each do |state|
           handle_close_signal(state)
-        rescue
-          # Keep the remaining closes for the next loop iteration
-          @closes_pending = true
-          raise
+        rescue => e
+          errors << e
         end
+
+        return if errors.empty?
+
+        errors.drop(1).each { |error| broadcast_error("poller.polling_loop", error) }
+
+        raise errors.first
       end
 
-      # Handles a close signal from a producer. A drain that raises still removes and closes the
-      # producer, so `unregister` does not wait for the producer's polls to recover
+      # Handles a close signal from a producer. A drain that raises leaves the close pending for
+      # the next loop iteration, so the events still queued get their callbacks, until the drain
+      # fails `CLOSE_DRAIN_ATTEMPTS` times
       # @param state [State] the producer state
       def handle_close_signal(state)
         # Drain remaining events before closing
         # This matches rdkafka's native polling thread behavior: keep polling until outq_len is zero
         drain_producer_queue(state)
-      ensure
+        remove_state(state)
+      rescue
+        if state.drain_failed! >= CLOSE_DRAIN_ATTEMPTS
+          remove_state(state)
+        else
+          @closes_pending = true
+        end
+
+        raise
+      end
+
+      # Removes a closing producer from the registry and releases its `unregister`
+      # @param state [State] the producer state
+      def remove_state(state)
         # Remove producer from registry and clean up
         # If this was the last producer, signal shutdown to stop the thread immediately
         @mutex.synchronize do
