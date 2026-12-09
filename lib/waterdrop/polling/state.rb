@@ -42,6 +42,7 @@ module WaterDrop
 
         # Closing flag - set by signal_close, checked by poller
         @closing = false
+        @drain_failures = 0
 
         # Latch for synchronizing close operations
         @close_latch = Latch.new
@@ -123,6 +124,12 @@ module WaterDrop
       # @return [Boolean] whether this producer is being closed
       def closing?
         @closing
+      end
+
+      # Counts a close drain that raised
+      # @return [Integer] close drains that raised so far
+      def drain_failed!
+        @drain_failures += 1
       end
 
       # Closes all resources and signals any waiters

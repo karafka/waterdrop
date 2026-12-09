@@ -359,6 +359,13 @@ describe_current do
     # Starts a poller whose every poll raises, so it stays in an error streak
     # @param backoff [Integer] backoff_min and backoff_max in ms
     def start_failing_poller(backoff)
+      start_poller(backoff, [@producer, @client])
+    end
+
+    # Starts a poller with the given producers, registered in order
+    # @param backoff [Integer] backoff_min and backoff_max in ms
+    # @param registrations [Array<Array(OpenStruct, OpenStruct)>] producer and client pairs
+    def start_poller(backoff, *registrations)
       WaterDrop::Polling::Config.setup do |config|
         config.poll_timeout = 10
         config.backoff_min = backoff
@@ -366,7 +373,45 @@ describe_current do
       end
 
       @backoff_poller = described_class.new
-      @backoff_poller.register(@producer, @client)
+      registrations.each { |producer, client| @backoff_poller.register(producer, client) }
+    end
+
+    # Builds a producer whose every poll keeps its pipe readable and raises, so each select
+    # returns it ahead of producers registered after it
+    # @param gate [Queue, nil] when given, the first poll waits for a value from it
+    # @return [Array(OpenStruct, OpenStruct)] producer and client
+    def build_readable_failing_producer(gate = nil)
+      fd = nil
+      producer, client = build_producer("failing") do |*|
+        gate&.pop
+        gate = nil
+        IO.for_fd(fd, autoclose: false).write_nonblock("W", exception: false)
+        raise StandardError, "poll boom"
+      end
+      client.define_singleton_method(:enable_queue_io_events) { |io_fd| fd ||= io_fd }
+
+      [producer, client]
+    end
+
+    # Builds a producer and its client
+    # @param name [String] suffix of the producer id
+    # @param queue_size [Integer] queue size the client reports
+    # @param monitor [OpenStruct] producer monitor
+    # @param poll [Proc] body of the client's `events_poll_nb_each`
+    # @return [Array(OpenStruct, OpenStruct)] producer and client
+    def build_producer(name, queue_size: 0, monitor: @monitor, &poll)
+      poll ||= proc { |*| }
+      client = OpenStruct.new(queue_size: queue_size)
+      client.define_singleton_method(:enable_queue_io_events) { |*| nil }
+      client.define_singleton_method(:events_poll_nb_each, &poll)
+
+      producer = OpenStruct.new(
+        id: "#{@producer_id}-#{name}",
+        config: @producer_config.config,
+        monitor: monitor
+      )
+
+      [producer, client]
     end
 
     it "waits the backoff between polls when no close signal comes" do
@@ -392,23 +437,151 @@ describe_current do
       assert_equal(1, @errors.size)
     end
 
-    it "keeps the backoff while a close keeps failing" do
-      @client.queue_size = 1
-      start_failing_poller(300)
+    it "releases unregister after the close drain fails five times" do
+      drains = 0
+      @client.define_singleton_method(:queue_size) { drains += 1 }
+      start_failing_poller(50)
 
       assert(wait_until(interval: 0.01) { @errors.size >= 1 }, "poller did not fail")
 
       closing = Thread.new { @backoff_poller.unregister(@producer) }
-      first = @errors.size
 
-      assert(wait_until(interval: 0.01) { @errors.size >= first + 4 }, "close did not keep failing")
+      assert(closing.join(5), "unregister did not return")
+      assert_equal(0, @backoff_poller.count)
+      assert_equal(5, drains)
+    end
 
-      @errors.drop(first).each_cons(2) do |prev, curr|
-        assert_operator(curr - prev, :>=, 0.29)
+    it "drains the rest of the queue after a close drain raises once" do
+      remaining = 1
+      draining = false
+      drain_errors = 0
+      @client.define_singleton_method(:queue_size) do
+        draining = true
+        remaining
+      end
+      @client.define_singleton_method(:events_poll_nb_each) do |*|
+        next unless draining
+
+        if drain_errors.zero?
+          drain_errors += 1
+          raise StandardError, "poll boom"
+        end
+
+        remaining = 0
       end
 
-      @backoff_poller.shutdown!
-      closing.join(5)
+      start_failing_poller(50)
+      closing = Thread.new { @backoff_poller.unregister(@producer) }
+
+      assert(closing.join(5), "unregister did not return")
+      assert_equal(0, remaining)
+      assert_equal(0, @backoff_poller.count)
+      assert(wait_until(interval: 0.01) { @errors.size == 1 }, "drain error not reported")
+    end
+
+    it "releases unregister while polls of another producer keep raising" do
+      failing_producer, failing_client = build_readable_failing_producer
+      @client.define_singleton_method(:events_poll_nb_each) { |*| nil }
+
+      start_poller(10_000, [failing_producer, failing_client], [@producer, @client])
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 1 }, "poller did not fail")
+
+      closing = Thread.new { @backoff_poller.unregister(@producer) }
+
+      assert(closing.join(2), "unregister did not return")
+      assert_equal(1, @backoff_poller.count)
+    end
+
+    it "closes other pending producers without waiting out the backoff of a failing close" do
+      gate = Queue.new
+      failing_producer, failing_client = build_readable_failing_producer(gate)
+
+      @client.queue_size = 1
+      other_producer, other_client = build_producer("other")
+
+      start_poller(
+        10_000,
+        [failing_producer, failing_client],
+        [@producer, @client],
+        [other_producer, other_client]
+      )
+
+      # Both closes must be pending when the poller next looks for them
+      assert(wait_until(interval: 0.01) { gate.num_waiting == 1 }, "poller did not poll")
+
+      closing, other_closing = [@producer, other_producer].map do |producer|
+        Thread.new { @backoff_poller.unregister(producer) }
+      end
+
+      assert(
+        wait_until(interval: 0.01) { [closing, other_closing].all? { |t| t.status == "sleep" } },
+        "unregister did not wait"
+      )
+
+      gate << true
+
+      assert(other_closing.join(2), "unregister did not return")
+      assert_equal(2, @backoff_poller.count)
+      assert_predicate(closing, :alive?)
+    end
+
+    it "reports the close drain error to a producer registered during the backoff" do
+      messages = Queue.new
+      monitor = OpenStruct.new
+      monitor.define_singleton_method(:instrument) do |event, **payload|
+        messages << payload[:error].message if event == "error.occurred"
+      end
+      producer, client = build_producer("late", queue_size: 1, monitor: monitor) do |*|
+        raise StandardError, "late drain boom"
+      end
+
+      start_failing_poller(2_000)
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 1 }, "poller did not fail")
+
+      # The poller rebuilds its cache only after the backoff, so it does not hold this producer
+      @backoff_poller.register(producer, client)
+      Thread.new { @backoff_poller.unregister(producer) }
+
+      assert_equal("late drain boom", messages.pop(timeout: 5))
+    end
+
+    it "reports the drain error of every failing close" do
+      messages = Queue.new
+      @monitor.define_singleton_method(:instrument) do |event, **payload|
+        messages << payload[:error].message if event == "error.occurred"
+      end
+
+      gate = Queue.new
+      failing_producer, failing_client = build_readable_failing_producer(gate)
+      closing_producers = %w[first second].map do |name|
+        build_producer(name, queue_size: 1) { |*| raise StandardError, "#{name} drain boom" }
+      end
+
+      start_poller(10_000, [failing_producer, failing_client], *closing_producers)
+
+      assert(wait_until(interval: 0.01) { gate.num_waiting == 1 }, "poller did not poll")
+
+      closing = closing_producers.map do |producer, _client|
+        Thread.new { @backoff_poller.unregister(producer) }
+      end
+
+      assert(
+        wait_until(interval: 0.01) { closing.all? { |thread| thread.status == "sleep" } },
+        "unregister did not wait"
+      )
+
+      gate << true
+      seen = []
+
+      assert(
+        wait_until(interval: 0.01) do
+          seen << messages.pop until messages.empty?
+          (%w[first second].map { |name| "#{name} drain boom" } - seen).empty?
+        end,
+        "drain errors not reported"
+      )
     end
 
     it "keeps the backoff of a later error streak after many closes" do
