@@ -382,19 +382,33 @@ describe_current do
     # @return [Array(OpenStruct, OpenStruct)] producer and client
     def build_readable_failing_producer(gate = nil)
       fd = nil
-      client = OpenStruct.new(queue_size: 0)
-      client.define_singleton_method(:enable_queue_io_events) { |io_fd| fd ||= io_fd }
-      client.define_singleton_method(:events_poll_nb_each) do |*|
+      producer, client = build_producer("failing") do |*|
         gate&.pop
         gate = nil
         IO.for_fd(fd, autoclose: false).write_nonblock("W", exception: false)
         raise StandardError, "poll boom"
       end
+      client.define_singleton_method(:enable_queue_io_events) { |io_fd| fd ||= io_fd }
+
+      [producer, client]
+    end
+
+    # Builds a producer and its client
+    # @param name [String] suffix of the producer id
+    # @param queue_size [Integer] queue size the client reports
+    # @param monitor [OpenStruct] producer monitor
+    # @param poll [Proc] body of the client's `events_poll_nb_each`
+    # @return [Array(OpenStruct, OpenStruct)] producer and client
+    def build_producer(name, queue_size: 0, monitor: @monitor, &poll)
+      poll ||= proc { |*| }
+      client = OpenStruct.new(queue_size: queue_size)
+      client.define_singleton_method(:enable_queue_io_events) { |*| nil }
+      client.define_singleton_method(:events_poll_nb_each, &poll)
 
       producer = OpenStruct.new(
-        id: "#{@producer_id}-failing",
+        id: "#{@producer_id}-#{name}",
         config: @producer_config.config,
-        monitor: @monitor
+        monitor: monitor
       )
 
       [producer, client]
@@ -484,14 +498,7 @@ describe_current do
       failing_producer, failing_client = build_readable_failing_producer(gate)
 
       @client.queue_size = 1
-      other_producer = OpenStruct.new(
-        id: "#{@producer_id}-other",
-        config: @producer_config.config,
-        monitor: @monitor
-      )
-      other_client = OpenStruct.new(queue_size: 0)
-      other_client.define_singleton_method(:enable_queue_io_events) { |*| nil }
-      other_client.define_singleton_method(:events_poll_nb_each) { |*| nil }
+      other_producer, other_client = build_producer("other")
 
       start_poller(
         10_000,
@@ -525,16 +532,9 @@ describe_current do
       monitor.define_singleton_method(:instrument) do |event, **payload|
         messages << payload[:error].message if event == "error.occurred"
       end
-      client = OpenStruct.new(queue_size: 1)
-      client.define_singleton_method(:enable_queue_io_events) { |*| nil }
-      client.define_singleton_method(:events_poll_nb_each) do |*|
+      producer, client = build_producer("late", queue_size: 1, monitor: monitor) do |*|
         raise StandardError, "late drain boom"
       end
-      producer = OpenStruct.new(
-        id: "#{@producer_id}-late",
-        config: @producer_config.config,
-        monitor: monitor
-      )
 
       start_failing_poller(2_000)
 
@@ -556,18 +556,7 @@ describe_current do
       gate = Queue.new
       failing_producer, failing_client = build_readable_failing_producer(gate)
       closing_producers = %w[first second].map do |name|
-        client = OpenStruct.new(queue_size: 1)
-        client.define_singleton_method(:enable_queue_io_events) { |*| nil }
-        client.define_singleton_method(:events_poll_nb_each) do |*|
-          raise StandardError, "#{name} drain boom"
-        end
-        producer = OpenStruct.new(
-          id: "#{@producer_id}-#{name}",
-          config: @producer_config.config,
-          monitor: @monitor
-        )
-
-        [producer, client]
+        build_producer(name, queue_size: 1) { |*| raise StandardError, "#{name} drain boom" }
       end
 
       start_poller(10_000, [failing_producer, failing_client], *closing_producers)
