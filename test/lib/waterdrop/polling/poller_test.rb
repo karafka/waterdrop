@@ -40,6 +40,27 @@ describe_current do
 
   after { @poller.shutdown! }
 
+  # Builds a producer and its client
+  # @param name [String] suffix of the producer id
+  # @param queue_size [Integer] queue size the client reports
+  # @param monitor [OpenStruct] producer monitor
+  # @param poll [Proc] body of the client's `events_poll_nb_each`
+  # @return [Array(OpenStruct, OpenStruct)] producer and client
+  def build_producer(name, queue_size: 0, monitor: @monitor, &poll)
+    poll ||= proc { |*| }
+    client = OpenStruct.new(queue_size: queue_size)
+    client.define_singleton_method(:enable_queue_io_events) { |*| nil }
+    client.define_singleton_method(:events_poll_nb_each, &poll)
+
+    producer = OpenStruct.new(
+      id: "#{@producer_id}-#{name}",
+      config: @producer_config.config,
+      monitor: monitor
+    )
+
+    [producer, client]
+  end
+
   describe "#register" do
     it "adds the producer to the registry" do
       @poller.register(@producer, @client)
@@ -393,27 +414,6 @@ describe_current do
       [producer, client]
     end
 
-    # Builds a producer and its client
-    # @param name [String] suffix of the producer id
-    # @param queue_size [Integer] queue size the client reports
-    # @param monitor [OpenStruct] producer monitor
-    # @param poll [Proc] body of the client's `events_poll_nb_each`
-    # @return [Array(OpenStruct, OpenStruct)] producer and client
-    def build_producer(name, queue_size: 0, monitor: @monitor, &poll)
-      poll ||= proc { |*| }
-      client = OpenStruct.new(queue_size: queue_size)
-      client.define_singleton_method(:enable_queue_io_events) { |*| nil }
-      client.define_singleton_method(:events_poll_nb_each, &poll)
-
-      producer = OpenStruct.new(
-        id: "#{@producer_id}-#{name}",
-        config: @producer_config.config,
-        monitor: monitor
-      )
-
-      [producer, client]
-    end
-
     it "waits the backoff between polls when no close signal comes" do
       start_failing_poller(300)
 
@@ -648,14 +648,7 @@ describe_current do
 
       @other_polls = Queue.new
       other_polls = @other_polls
-      @other_client = OpenStruct.new(queue_size: 0)
-      @other_client.define_singleton_method(:enable_queue_io_events) { |*| nil }
-      @other_client.define_singleton_method(:events_poll_nb_each) { |*| other_polls << queue[:checks] }
-      @other_producer = OpenStruct.new(
-        id: "#{@producer_id}-other",
-        config: @producer_config.config,
-        monitor: @monitor
-      )
+      @other_producer, @other_client = build_producer("other") { |*| other_polls << queue[:checks] }
     end
 
     after do
