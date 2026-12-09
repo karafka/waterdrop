@@ -34,36 +34,58 @@ producer_no_reload.singleton_class.include(WaterDrop::Producer::Testing)
 
 # Verify producer works initially
 report = producer_no_reload.produce_sync(topic: topic_name, payload: "before-fatal")
-exit(1) unless report.is_a?(Rdkafka::Producer::DeliveryReport) && report.error.nil?
+unless report.is_a?(Rdkafka::Producer::DeliveryReport) && report.error.nil?
+  warn "FAIL: no-reload producer: produce before the fatal error gave #{report.inspect}"
+  exit(1)
+end
 
 # Verify no fatal error initially
-exit(1) unless producer_no_reload.fatal_error.nil?
+unless producer_no_reload.fatal_error.nil?
+  warn "FAIL: no-reload producer: fatal error before the injection: #{producer_no_reload.fatal_error.inspect}"
+  exit(1)
+end
 
 # Trigger fatal error
 result = producer_no_reload.trigger_test_fatal_error(47, "Test no-reload behavior")
-exit(1) unless result.zero?
+unless result.zero?
+  warn "FAIL: no-reload producer: trigger_test_fatal_error returned #{result}, expected 0"
+  exit(1)
+end
 
 # Verify fatal error is present
 fatal_error = producer_no_reload.fatal_error
-exit(1) if fatal_error.nil?
-exit(1) unless fatal_error[:error_code] == 47
-exit(1) unless fatal_error[:error_string].is_a?(String) && !fatal_error[:error_string].empty?
+unless fatal_error && fatal_error[:error_code] == 47
+  warn "FAIL: no-reload producer: fatal error after the injection: #{fatal_error.inspect}, expected code 47"
+  exit(1)
+end
+unless fatal_error[:error_string].is_a?(String) && !fatal_error[:error_string].empty?
+  warn "FAIL: no-reload producer: fatal error string #{fatal_error[:error_string].inspect}, expected a non-empty string"
+  exit(1)
+end
 
 # Try to produce after fatal error - should fail
 produce_failed = false
 begin
-  producer_no_reload.produce_sync(topic: topic_name, payload: "after-fatal")
+  after_fatal_report = producer_no_reload.produce_sync(topic: topic_name, payload: "after-fatal")
 rescue WaterDrop::Errors::ProduceError => e
   produce_failed = true
   # Verify the error contains fatal librdkafka error
-  exit(1) unless e.cause.is_a?(Rdkafka::RdkafkaError)
-  exit(1) unless e.cause.fatal?
+  unless e.cause.is_a?(Rdkafka::RdkafkaError) && e.cause.fatal?
+    warn "FAIL: no-reload producer: produce after the fatal error failed with cause #{e.cause.inspect}, expected a fatal RdkafkaError"
+    exit(1)
+  end
 end
 
-exit(1) unless produce_failed
+unless produce_failed
+  warn "FAIL: no-reload producer: produce after the fatal error succeeded: #{after_fatal_report.inspect}"
+  exit(1)
+end
 
 # Fatal error should still be present
-exit(1) unless producer_no_reload.fatal_error[:error_code] == 47
+unless producer_no_reload.fatal_error&.fetch(:error_code) == 47
+  warn "FAIL: no-reload producer: fatal error after the failed produce: #{producer_no_reload.fatal_error.inspect}, expected code 47"
+  exit(1)
+end
 
 producer_no_reload.close
 
@@ -90,34 +112,51 @@ producer_with_reload.monitor.subscribe("producer.reloaded") { |event| reloaded_e
 
 # Verify producer works initially
 report = producer_with_reload.produce_sync(topic: topic_name, payload: "before-fatal-2")
-exit(1) unless report.is_a?(Rdkafka::Producer::DeliveryReport) && report.error.nil?
+unless report.is_a?(Rdkafka::Producer::DeliveryReport) && report.error.nil?
+  warn "FAIL: reload producer: produce before the fatal error gave #{report.inspect}"
+  exit(1)
+end
 
 # Trigger fatal error
 result = producer_with_reload.trigger_test_fatal_error(47, "Test reload behavior")
-exit(1) unless result.zero?
+unless result.zero?
+  warn "FAIL: reload producer: trigger_test_fatal_error returned #{result}, expected 0"
+  exit(1)
+end
 
 # Verify fatal error is present
 fatal_error = producer_with_reload.fatal_error
-exit(1) if fatal_error.nil?
-exit(1) unless fatal_error[:error_code] == 47
+unless fatal_error && fatal_error[:error_code] == 47
+  warn "FAIL: reload producer: fatal error after the injection: #{fatal_error.inspect}, expected code 47"
+  exit(1)
+end
 
 # Try to produce after fatal error - should succeed after reload
 begin
   report = producer_with_reload.produce_sync(topic: topic_name, payload: "after-fatal-reload")
-  exit(1) unless report.is_a?(Rdkafka::Producer::DeliveryReport)
-rescue WaterDrop::Errors::ProduceError
+  unless report.is_a?(Rdkafka::Producer::DeliveryReport)
+    warn "FAIL: reload producer: produce after the reload gave #{report.inspect}"
+    exit(1)
+  end
+rescue WaterDrop::Errors::ProduceError => e
   # Should not fail - reload should allow recovery
+  warn "FAIL: reload producer: produce after the fatal error raised #{e.inspect} (cause: #{e.cause.inspect}), " \
+       "reload events: #{reload_events.size}, reloaded events: #{reloaded_events.size}"
   exit(1)
 end
 
 # Verify reload events were emitted
-exit(1) unless reload_events.size >= 1
-exit(1) unless reloaded_events.size >= 1
+unless reload_events.size >= 1 && reloaded_events.size >= 1
+  warn "FAIL: reload producer: #{reload_events.size} producer.reload and #{reloaded_events.size} producer.reloaded events, expected at least 1 each"
+  exit(1)
+end
 
 # Verify reload event contains proper error information
 reload_event = reload_events.first
-exit(1) unless reload_event[:error].is_a?(Rdkafka::RdkafkaError)
-exit(1) unless reload_event[:error].fatal?
+unless reload_event[:error].is_a?(Rdkafka::RdkafkaError) && reload_event[:error].fatal?
+  warn "FAIL: reload producer: producer.reload event error #{reload_event[:error].inspect}, expected a fatal RdkafkaError"
+  exit(1)
+end
 
 producer_with_reload.close
 
