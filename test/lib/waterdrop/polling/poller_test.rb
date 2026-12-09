@@ -639,7 +639,6 @@ describe_current do
   describe "#unregister while the closing producer queue does not empty" do
     before do
       @old_poll_timeout = WaterDrop::Polling::Config.config.poll_timeout
-      WaterDrop::Polling::Config.setup { |config| config.poll_timeout = 10 }
 
       queue = @queue = { size: 1, checks: 0 }
       @client.define_singleton_method(:queue_size) do
@@ -657,6 +656,17 @@ describe_current do
         config: @producer_config.config,
         monitor: @monitor
       )
+    end
+
+    after do
+      @close_poller&.shutdown!
+      WaterDrop::Polling::Config.setup { |config| config.poll_timeout = @old_poll_timeout }
+    end
+
+    # Registers both producers on a new poller and starts closing the first one
+    # @param poll_timeout [Integer] poller select timeout in ms
+    def start_close(poll_timeout: 10)
+      WaterDrop::Polling::Config.setup { |config| config.poll_timeout = poll_timeout }
 
       @close_poller = described_class.new
       @close_poller.register(@producer, @client)
@@ -665,12 +675,9 @@ describe_current do
       @closing = Thread.new { @close_poller.unregister(@producer) }
     end
 
-    after do
-      @close_poller.shutdown!
-      WaterDrop::Polling::Config.setup { |config| config.poll_timeout = @old_poll_timeout }
-    end
-
     it "keeps polling the other producers until the queue empties" do
+      start_close
+
       assert(wait_until(interval: 0.01) { @closing.status == "sleep" }, "unregister did not wait")
 
       @other_polls.clear
@@ -685,6 +692,8 @@ describe_current do
     end
 
     it "does not drain the closing producer in a loop between polls of the other producers" do
+      start_close
+
       assert(wait_until(interval: 0.01) { @closing.status == "sleep" }, "unregister did not wait")
 
       @other_polls.clear
@@ -693,6 +702,38 @@ describe_current do
       assert_equal(4, checks.compact.size, "other producer not polled")
       checks.each_cons(2) { |prev, curr| assert_operator(curr - prev, :<=, 4) }
       assert_predicate(@closing, :alive?)
+    end
+
+    it "drains again without waiting for the select timeout when a drain hits the time limit" do
+      queue = @queue
+      polls = 0
+      @client.define_singleton_method(:events_poll_nb_each) do |&block|
+        polls += 1
+
+        # The close signal and the next loop iteration each start one drain without a select
+        # timeout; only a continue signal starts the third one early
+        if polls <= 2
+          nil until block.call(1) == :stop
+        else
+          queue[:size] = 0
+        end
+      end
+
+      start_close(poll_timeout: 10_000)
+
+      assert(@closing.join(5), "unregister did not return")
+      assert_equal(1, @close_poller.count)
+    end
+
+    it "closes the producer when its client is already closed" do
+      @client.define_singleton_method(:queue_size) do
+        raise Rdkafka::ClosedProducerError, :queue_size
+      end
+
+      start_close
+
+      assert(@closing.join(5), "unregister did not return")
+      assert_equal(1, @close_poller.count)
     end
   end
 end
