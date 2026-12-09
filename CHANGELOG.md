@@ -5,6 +5,7 @@
 - [Fix] Let the `:fd` poller backoff double toward `backoff_max` between consecutive polling errors, instead of sleeping `backoff_min` every cycle.
 - [Fix] Wake the `:fd` poller from its error backoff when a producer closes or the poller shuts down, so `Producer#close` no longer waits up to `backoff_max` during a polling error streak.
 - [Fix] Stop `Producer#close` of a `:fd` polling producer from hanging while polling errors repeat, for that producer or for another producer on the same poller.
+- [Fix] Keep delivery reports and callbacks of the other producers on a `:fd` poller flowing, without spinning a CPU core, while `Producer#close` waits for undelivered messages of a producer (e.g. when its broker is down).
 
 ## v2.10.12 (2026-11-25)
 - [Change] Raise `ConfigurationInvalidError` (`kafka.bootstrap.servers`) on the first produce when `bootstrap.servers` is missing, `nil` or empty, instead of failing with `msg_timed_out` after `message.timeout.ms`. `#close` reports unflushed buffered messages as `producer.close.error`.

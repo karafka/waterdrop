@@ -635,4 +635,64 @@ describe_current do
       refute_predicate(@backoff_poller, :alive?)
     end
   end
+
+  describe "#unregister while the closing producer queue does not empty" do
+    before do
+      @old_poll_timeout = WaterDrop::Polling::Config.config.poll_timeout
+      WaterDrop::Polling::Config.setup { |config| config.poll_timeout = 10 }
+
+      queue = @queue = { size: 1, checks: 0 }
+      @client.define_singleton_method(:queue_size) do
+        queue[:checks] += 1
+        queue[:size]
+      end
+
+      @other_polls = Queue.new
+      other_polls = @other_polls
+      @other_client = OpenStruct.new(queue_size: 0)
+      @other_client.define_singleton_method(:enable_queue_io_events) { |*| nil }
+      @other_client.define_singleton_method(:events_poll_nb_each) { |*| other_polls << queue[:checks] }
+      @other_producer = OpenStruct.new(
+        id: "#{@producer_id}-other",
+        config: @producer_config.config,
+        monitor: @monitor
+      )
+
+      @close_poller = described_class.new
+      @close_poller.register(@producer, @client)
+      @close_poller.register(@other_producer, @other_client)
+
+      @closing = Thread.new { @close_poller.unregister(@producer) }
+    end
+
+    after do
+      @close_poller.shutdown!
+      WaterDrop::Polling::Config.setup { |config| config.poll_timeout = @old_poll_timeout }
+    end
+
+    it "keeps polling the other producers until the queue empties" do
+      assert(wait_until(interval: 0.01) { @closing.status == "sleep" }, "unregister did not wait")
+
+      @other_polls.clear
+
+      assert(wait_until(interval: 0.01) { @other_polls.size >= 3 }, "other producer not polled")
+      assert_predicate(@closing, :alive?)
+
+      @queue[:size] = 0
+
+      assert(@closing.join(5), "unregister did not return")
+      assert_equal(1, @close_poller.count)
+    end
+
+    it "does not drain the closing producer in a loop between polls of the other producers" do
+      assert(wait_until(interval: 0.01) { @closing.status == "sleep" }, "unregister did not wait")
+
+      @other_polls.clear
+      checks = Array.new(4) { @other_polls.pop(timeout: 5) }
+
+      assert_equal(4, checks.compact.size, "other producer not polled")
+      checks.each_cons(2) { |prev, curr| assert_operator(curr - prev, :<=, 4) }
+      assert_predicate(@closing, :alive?)
+    end
+  end
 end

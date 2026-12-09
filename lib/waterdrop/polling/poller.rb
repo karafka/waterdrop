@@ -430,15 +430,17 @@ module WaterDrop
         raise errors.first
       end
 
-      # Handles a close signal from a producer. A drain that raises leaves the close pending for
-      # the next loop iteration, so the events still queued get their callbacks, until the drain
-      # fails `CLOSE_DRAIN_ATTEMPTS` times
+      # Handles a close signal from a producer. The producer is removed once its queue is empty.
+      # Until then the close stays pending and is retried each loop iteration, so the other
+      # producers keep being polled. A drain that raises also leaves the close pending, so the
+      # events still queued get their callbacks, until the drain fails `CLOSE_DRAIN_ATTEMPTS` times
       # @param state [State] the producer state
       def handle_close_signal(state)
-        # Drain remaining events before closing
-        # This matches rdkafka's native polling thread behavior: keep polling until outq_len is zero
-        drain_producer_queue(state)
-        remove_state(state)
+        if drain_producer_queue(state)
+          remove_state(state)
+        else
+          @closes_pending = true
+        end
       rescue
         if state.drain_failed! >= CLOSE_DRAIN_ATTEMPTS
           remove_state(state)
@@ -485,17 +487,20 @@ module WaterDrop
         end
       end
 
-      # Drains the producer's event queue completely before closing
-      # Matches rdkafka's native polling thread behavior: keep polling until queue is empty
+      # Polls a closing producer's event queue once. Like rdkafka's native polling thread, the
+      # close waits until the queue is empty, but undelivered messages can keep it non-empty until
+      # `message.timeout.ms`, so one call must not wait for that
       # @param state [State] the producer state
+      # @return [Boolean] true when the queue is empty
       def drain_producer_queue(state)
-        loop do
-          break if state.queue_empty?
+        return true if state.queue_empty?
 
-          state.poll
-        end
+        state.signal_continue unless state.poll
+
+        state.queue_empty?
       rescue Rdkafka::ClosedProducerError
         # Producer was already closed, nothing more to drain
+        true
       end
 
       # @return [Float] poll_timeout converted to seconds (cached)
