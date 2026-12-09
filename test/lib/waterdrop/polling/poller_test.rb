@@ -423,7 +423,7 @@ describe_current do
       assert_equal(1, @errors.size)
     end
 
-    it "releases unregister after the close drain fails CLOSE_DRAIN_ATTEMPTS times" do
+    it "releases unregister after the close drain fails five times" do
       drains = 0
       @client.define_singleton_method(:queue_size) { drains += 1 }
       start_failing_poller(50)
@@ -434,7 +434,7 @@ describe_current do
 
       assert(closing.join(5), "unregister did not return")
       assert_equal(0, @backoff_poller.count)
-      assert_equal(described_class.const_get(:CLOSE_DRAIN_ATTEMPTS), drains)
+      assert_equal(5, drains)
     end
 
     it "drains the rest of the queue after a close drain raises once" do
@@ -517,6 +517,34 @@ describe_current do
       assert(other_closing.join(2), "unregister did not return")
       assert_equal(2, @backoff_poller.count)
       assert_predicate(closing, :alive?)
+    end
+
+    it "reports the close drain error to a producer registered during the backoff" do
+      messages = Queue.new
+      monitor = OpenStruct.new
+      monitor.define_singleton_method(:instrument) do |event, **payload|
+        messages << payload[:error].message if event == "error.occurred"
+      end
+      client = OpenStruct.new(queue_size: 1)
+      client.define_singleton_method(:enable_queue_io_events) { |*| nil }
+      client.define_singleton_method(:events_poll_nb_each) do |*|
+        raise StandardError, "late drain boom"
+      end
+      producer = OpenStruct.new(
+        id: "#{@producer_id}-late",
+        config: @producer_config.config,
+        monitor: monitor
+      )
+
+      start_failing_poller(2_000)
+
+      assert(wait_until(interval: 0.01) { @errors.size >= 1 }, "poller did not fail")
+
+      # The poller rebuilds its cache only after the backoff, so it does not hold this producer
+      @backoff_poller.register(producer, client)
+      Thread.new { @backoff_poller.unregister(producer) }
+
+      assert_equal("late drain boom", messages.pop(timeout: 5))
     end
 
     it "reports the drain error of every failing close" do
