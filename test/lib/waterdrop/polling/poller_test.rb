@@ -40,6 +40,27 @@ describe_current do
 
   after { @poller.shutdown! }
 
+  # Builds a producer and its client
+  # @param name [String] suffix of the producer id
+  # @param queue_size [Integer] queue size the client reports
+  # @param monitor [OpenStruct] producer monitor
+  # @param poll [Proc] body of the client's `events_poll_nb_each`
+  # @return [Array(OpenStruct, OpenStruct)] producer and client
+  def build_producer(name, queue_size: 0, monitor: @monitor, &poll)
+    poll ||= proc { |*| }
+    client = OpenStruct.new(queue_size: queue_size)
+    client.define_singleton_method(:enable_queue_io_events) { |*| nil }
+    client.define_singleton_method(:events_poll_nb_each, &poll)
+
+    producer = OpenStruct.new(
+      id: "#{@producer_id}-#{name}",
+      config: @producer_config.config,
+      monitor: monitor
+    )
+
+    [producer, client]
+  end
+
   describe "#register" do
     it "adds the producer to the registry" do
       @poller.register(@producer, @client)
@@ -393,27 +414,6 @@ describe_current do
       [producer, client]
     end
 
-    # Builds a producer and its client
-    # @param name [String] suffix of the producer id
-    # @param queue_size [Integer] queue size the client reports
-    # @param monitor [OpenStruct] producer monitor
-    # @param poll [Proc] body of the client's `events_poll_nb_each`
-    # @return [Array(OpenStruct, OpenStruct)] producer and client
-    def build_producer(name, queue_size: 0, monitor: @monitor, &poll)
-      poll ||= proc { |*| }
-      client = OpenStruct.new(queue_size: queue_size)
-      client.define_singleton_method(:enable_queue_io_events) { |*| nil }
-      client.define_singleton_method(:events_poll_nb_each, &poll)
-
-      producer = OpenStruct.new(
-        id: "#{@producer_id}-#{name}",
-        config: @producer_config.config,
-        monitor: monitor
-      )
-
-      [producer, client]
-    end
-
     it "waits the backoff between polls when no close signal comes" do
       start_failing_poller(300)
 
@@ -633,6 +633,129 @@ describe_current do
 
       assert_operator(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2)
       refute_predicate(@backoff_poller, :alive?)
+    end
+  end
+
+  describe "#unregister while the closing producer queue does not empty" do
+    before do
+      @old_poll_timeout = WaterDrop::Polling::Config.config.poll_timeout
+
+      queue = @queue = { size: 1, checks: 0 }
+      @client.define_singleton_method(:queue_size) do
+        queue[:checks] += 1
+        queue[:size]
+      end
+
+      @other_polls = Queue.new
+      other_polls = @other_polls
+      @other_producer, @other_client = build_producer("other") { |*| other_polls << queue[:checks] }
+    end
+
+    after do
+      if @close_poller
+        # A poller thread blocked in a long select sees the shutdown only once a signal wakes it
+        Thread.new { @close_poller.unregister(@other_producer) }.join(5)
+        @close_poller.shutdown!
+      end
+
+      WaterDrop::Polling::Config.setup { |config| config.poll_timeout = @old_poll_timeout }
+    end
+
+    # Registers both producers on a new poller and starts closing the first one
+    # @param poll_timeout [Integer] poller select timeout in ms
+    # @param in_select [Boolean] start the close only once the poller thread waits in its select
+    def start_close(poll_timeout: 10, in_select: false)
+      WaterDrop::Polling::Config.setup { |config| config.poll_timeout = poll_timeout }
+
+      @close_poller = described_class.new
+      @close_poller.register(@producer, @client)
+      @close_poller.register(@other_producer, @other_client)
+
+      if in_select
+        name = "waterdrop.poller##{@close_poller.id}"
+        thread = Thread.list.find { |candidate| candidate.name == name }
+
+        assert(wait_until(interval: 0.01) { thread.status == "sleep" }, "poller did not wait")
+      end
+
+      @closing = Thread.new { @close_poller.unregister(@producer) }
+    end
+
+    it "keeps polling the other producers until the queue empties" do
+      start_close
+
+      assert(wait_until(interval: 0.01) { @closing.status == "sleep" }, "unregister did not wait")
+
+      @other_polls.clear
+
+      assert(wait_until(interval: 0.01) { @other_polls.size >= 3 }, "other producer not polled")
+      assert_predicate(@closing, :alive?)
+
+      @queue[:size] = 0
+
+      assert(@closing.join(5), "unregister did not return")
+      assert_equal(1, @close_poller.count)
+    end
+
+    it "does not drain the closing producer in a loop between polls of the other producers" do
+      start_close
+
+      assert(wait_until(interval: 0.01) { @closing.status == "sleep" }, "unregister did not wait")
+
+      @other_polls.clear
+      checks = Array.new(4) { @other_polls.pop(timeout: 5) }
+
+      assert_equal(4, checks.compact.size, "other producer not polled")
+      checks.each_cons(2) { |prev, curr| assert_operator(curr - prev, :<=, 4) }
+      assert_predicate(@closing, :alive?)
+    end
+
+    it "drains again without waiting for the select timeout when a drain hits the time limit" do
+      queue = @queue
+      polls = 0
+      @client.define_singleton_method(:events_poll_nb_each) do |&block|
+        polls += 1
+
+        # The close signal and the next loop iteration each start one drain without a select
+        # timeout; only a continue signal starts the third one early
+        if polls <= 2
+          nil until block.call(1) == :stop
+        else
+          queue[:size] = 0
+        end
+      end
+
+      start_close(poll_timeout: 10_000)
+
+      assert(@closing.join(5), "unregister did not return")
+      assert_equal(1, @close_poller.count)
+    end
+
+    it "removes the producer right after a drain at the loop start empties the queue" do
+      queue = @queue
+      polls = 0
+      # The close signal starts the first drain; the second one runs at the next loop start,
+      # with no signal left to end the select that follows
+      @client.define_singleton_method(:events_poll_nb_each) do |*|
+        polls += 1
+        queue[:size] = 0 if polls >= 2
+      end
+
+      start_close(poll_timeout: 10_000, in_select: true)
+
+      assert(@closing.join(5), "unregister did not return")
+      assert_equal(1, @close_poller.count)
+    end
+
+    it "closes the producer when its client is already closed" do
+      @client.define_singleton_method(:queue_size) do
+        raise Rdkafka::ClosedProducerError, :queue_size
+      end
+
+      start_close
+
+      assert(@closing.join(5), "unregister did not return")
+      assert_equal(1, @close_poller.count)
     end
   end
 end
