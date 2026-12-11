@@ -2,6 +2,7 @@
 
 ## v2.10.13 (Unreleased)
 - [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.
+- [Maintenance] Package only the runtime files (`lib/`, `config/`, `CHANGELOG.md`, `LICENSE` and `README.md`) in the gem to reduce the package size.
 - [Fix] Let the `:fd` poller backoff double toward `backoff_max` between consecutive polling errors, instead of sleeping `backoff_min` every cycle.
 - [Fix] Wake the `:fd` poller from its error backoff when a producer closes or the poller shuts down, so `Producer#close` no longer waits up to `backoff_max` during a polling error streak.
 - [Fix] Stop `Producer#close` of a `:fd` polling producer from hanging while polling errors repeat, for that producer or for another producer on the same poller.
