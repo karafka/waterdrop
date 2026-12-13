@@ -6,6 +6,7 @@ concurrency:
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [ master ]
   schedule:
     - cron:  '0 1 * * *'
@@ -17,6 +18,7 @@ jobs:
   # Docs-only pull requests skip the jobs below; CI Success still runs and reports success,
   # so the required check does not stay pending
   changes:
+    if: github.event.pull_request.draft != true
     uses: ./.github/workflows/ci_changes.yml
 
   tests:
@@ -24,7 +26,7 @@ jobs:
     timeout-minutes: ${{ startsWith(matrix.ruby, 'jruby') && 45 || 15 }}
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: (needs.changes.outputs.code == 'true') && github.event.pull_request.draft != true
     strategy:
       fail-fast: false
       matrix:
@@ -121,7 +123,7 @@ jobs:
     timeout-minutes: 5
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: (needs.changes.outputs.code == 'true') && github.event.pull_request.draft != true
     env:
       BUNDLE_GEMFILE: Gemfile.lint
     steps:
@@ -140,7 +142,7 @@ jobs:
     timeout-minutes: 5
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: (needs.changes.outputs.code == 'true') && github.event.pull_request.draft != true
     env:
       BUNDLE_GEMFILE: Gemfile.lint
     steps:
@@ -156,6 +158,7 @@ jobs:
         run: bundle exec yard-lint lib/
 
   coverage:
+    if: github.event.pull_request.draft != true
     timeout-minutes: 5
     runs-on: ubuntu-latest
     needs: tests
@@ -192,7 +195,7 @@ jobs:
     timeout-minutes: 5
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: (needs.changes.outputs.code == 'true') && github.event.pull_request.draft != true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -211,7 +214,7 @@ jobs:
     timeout-minutes: 10
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: (needs.changes.outputs.code == 'true') && github.event.pull_request.draft != true
     strategy:
       fail-fast: false
       matrix:
@@ -279,7 +282,7 @@ jobs:
     timeout-minutes: 10
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: (needs.changes.outputs.code == 'true') && github.event.pull_request.draft != true
     strategy:
       fail-fast: false
       matrix:
@@ -344,7 +347,7 @@ jobs:
     timeout-minutes: 30
     runs-on: macos-26
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: (needs.changes.outputs.code == 'true') && github.event.pull_request.draft != true
     env:
       CONFLUENT_VERSION: "8.0.0"
     strategy:
@@ -451,7 +454,7 @@ jobs:
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
-    if: always()
+    if: (always()) && github.event.pull_request.draft != true
     needs:
       - changes
       - rubocop
