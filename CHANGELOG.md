@@ -1,6 +1,6 @@
 # WaterDrop changelog
 
-## v2.10.13 (Unreleased)
+## v2.10.13 (2026-12-15)
 - [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.
 - [Maintenance] Package only the runtime files (`lib/`, `config/`, `CHANGELOG.md`, `LICENSE` and `README.md`) in the gem to reduce the package size.
 - [Fix] Let the `:fd` poller backoff double toward `backoff_max` between consecutive polling errors, instead of sleeping `backoff_min` every cycle.
