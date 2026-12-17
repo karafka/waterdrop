@@ -33,8 +33,12 @@ module WaterDrop
     # Empty array to save on memory allocations
     EMPTY_ARRAY = [].freeze
 
+    # Name prefix rdkafka gives its polling threads (`rdkafka.native_kafka#<client name>`)
+    RDKAFKA_POLLING_THREAD_PREFIX = "rdkafka.native_kafka#"
+
     private_constant(
-      :DispatchConfigFailure, :SUPPORTED_FLOW_ERRORS, :EMPTY_HASH, :EMPTY_ARRAY
+      :DispatchConfigFailure, :SUPPORTED_FLOW_ERRORS, :EMPTY_HASH, :EMPTY_ARRAY,
+      :RDKAFKA_POLLING_THREAD_PREFIX
     )
 
     def_delegators :config
@@ -410,7 +414,10 @@ module WaterDrop
       # Close performs flush which waits for delivery reports, but delivery reports require
       # the poller to poll. Since we're ON the poller thread inside a callback, this would
       # deadlock. Spawning a thread allows the callback to return, letting the poller continue.
-      if fd_polling? && poller.in_poller_thread?
+      #
+      # The same applies to the `:thread` mode, where callbacks run on the rdkafka polling thread:
+      # closing the rdkafka client there would have to join the thread it runs on.
+      if (fd_polling? && poller.in_poller_thread?) || on_rdkafka_polling_thread?
         Thread.new { close(force: force) }
         return
       end
@@ -827,6 +834,15 @@ module WaterDrop
       @client.close
       @client = nil
       @status.configured!
+    end
+
+    # @return [Boolean] true if the current thread is an rdkafka polling thread, on which
+    #   `:thread` mode callbacks (delivery, statistics, errors, oauth token refresh) run
+    # @note rdkafka has no API for this, so we rely on the name it gives its polling threads. Any
+    #   rdkafka polling thread counts, not only our own client's: handing the close over to another
+    #   thread is always safe.
+    def on_rdkafka_polling_thread?
+      Thread.current.name&.start_with?(RDKAFKA_POLLING_THREAD_PREFIX) || false
     end
 
     # Unregisters this producer from its poller

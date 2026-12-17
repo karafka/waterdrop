@@ -1,5 +1,8 @@
 # WaterDrop changelog
 
+## v2.10.14 (Unreleased)
+- [Fix] Close a `:thread` polling producer fully when `#close` is called from one of its callbacks (e.g. a `message.acknowledged` or `error.occurred` listener), by handing the close over to another thread as the `:fd` mode does. It used to raise `ThreadError` and leave the producer stuck in `:closing`, and with `karafka-rdkafka` `0.32.4` or older the rdkafka client was never destroyed and the process could crash at exit.
+
 ## v2.10.13 (2026-12-15)
 - [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.
 - [Maintenance] Package only the runtime files (`lib/`, `config/`, `CHANGELOG.md`, `LICENSE` and `README.md`) in the gem to reduce the package size.
