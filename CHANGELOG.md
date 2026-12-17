@@ -1,7 +1,8 @@
 # WaterDrop changelog
 
 ## v2.11.0 (Unreleased)
-- **[Breaking]** Rename the invalid-input errors to `Invalid<Noun>Error`, no aliases: `ConfigurationInvalidError` -> `InvalidConfigurationError`, `VariantInvalidError` -> `InvalidVariantError`, `MessageInvalidError` -> `InvalidMessageError`, `TransactionalOffsetInvalidError` -> `InvalidTransactionalOffsetError`, `StatusInvalidError` -> `InvalidStatusError`. Rescue the new names.
+- **[Breaking]** Rename five error classes to the `Invalid<Noun>Error` form, no aliases: `ConfigurationInvalidError` -> `InvalidConfigurationError`, `VariantInvalidError` -> `InvalidVariantError`, `MessageInvalidError` -> `InvalidMessageError`, `TransactionalOffsetInvalidError` -> `InvalidTransactionalOffsetError`, `StatusInvalidError` -> `InvalidStatusError`. Rescue the new names.
+- [Change] Contract error messages for boolean checks now report `must be true or false` and the kafka symbol-key and message headers checks now say `must be` instead of `need to be`. Specs that match the exact error text may need updating.
 
 ## v2.10.13 (2026-12-15)
 - [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.
