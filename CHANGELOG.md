@@ -1,5 +1,8 @@
 # WaterDrop changelog
 
+## v2.10.14 (Unreleased)
+- [Change] Reword contract error messages to the `must ...` wording, with `must be true or false` for booleans. Specs that match the exact error text may need updating.
+
 ## v2.10.13 (2026-12-15)
 - [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.
 - [Maintenance] Package only the runtime files (`lib/`, `config/`, `CHANGELOG.md`, `LICENSE` and `README.md`) in the gem to reduce the package size.

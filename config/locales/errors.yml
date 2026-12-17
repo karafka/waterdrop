@@ -3,25 +3,25 @@ en:
     config:
       missing: must be present
       logger_format: must be present
-      deliver_format: must be boolean
-      instrument_on_wait_queue_full_format: must be boolean
+      deliver_format: must be true or false
+      instrument_on_wait_queue_full_format: must be true or false
       id_format: must be a non-empty string
       monitor_format: must be present
       client_class_format: must be present
       max_payload_size_format: must be an integer that is equal or bigger than 1
       max_wait_timeout_format: must be an integer that is equal or bigger than 0
       kafka_format: must be a hash with symbol based keys
-      kafka_key_must_be_a_symbol: All keys under the kafka settings scope need to be symbols
+      kafka_key_must_be_a_symbol: All keys under the kafka settings scope must be symbols
       kafka.bootstrap.servers_format: must be a non-empty string
-      wait_on_queue_full_format: must be boolean
+      wait_on_queue_full_format: must be true or false
       wait_backoff_on_queue_full_format: must be a numeric that is equal or bigger to 0
       wait_timeout_on_queue_full_format: must be a numeric that is equal or bigger to 0
       wait_backoff_on_transaction_command_format: must be a numeric that is equal or bigger to 0
       max_attempts_on_transaction_command_format: must be an integer that is equal or bigger than 1
-      reload_on_idempotent_fatal_error_format: must be boolean
+      reload_on_idempotent_fatal_error_format: must be true or false
       wait_backoff_on_idempotent_fatal_error_format: must be a numeric that is equal or bigger to 0
       max_attempts_on_idempotent_fatal_error_format: must be an integer that is equal or bigger than 1
-      reload_on_transaction_fatal_error_format: must be boolean
+      reload_on_transaction_fatal_error_format: must be true or false
       wait_backoff_on_transaction_fatal_error_format: must be a numeric that is equal or bigger to 0
       max_attempts_on_transaction_fatal_error_format: must be an integer that is equal or bigger than 1
       non_reloadable_errors_format: must be an array of symbols
@@ -44,10 +44,10 @@ en:
 
     variant:
       missing: must be present
-      default_format: must be boolean
+      default_format: must be true or false
       max_wait_timeout_format: must be an integer that is equal or bigger than 0
       topic_config_format: must be a hash
-      kafka_key_must_be_a_symbol: All keys under the kafka settings scope need to be symbols
+      kafka_key_must_be_a_symbol: All keys under the kafka settings scope must be symbols
       kafka_key_not_per_topic: This config option cannot be set on a per topic basis
       kafka_key_acks_not_changeable: Acks value cannot be redefined for a transactional or idempotent producer
 
@@ -61,8 +61,8 @@ en:
       headers_format: must be a hash
       key_format: must be a non-empty string
       payload_max_size: is more than `max_payload_size` config value
-      headers_invalid_key_type: all headers keys need to be of type String
-      headers_invalid_value_type: all headers values need to be strings or arrays of strings
+      headers_invalid_key_type: all headers keys must be of type String
+      headers_invalid_value_type: all headers values must be strings or arrays of strings
 
     tombstone:
       missing: must be present
