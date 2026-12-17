@@ -423,7 +423,7 @@ describe WaterDrop::Producer::Buffer do
       assert_equal(1, message[:payload].scan("-mw").size)
     end
 
-    it "does not re-apply middleware to messages re-buffered after a InvalidMessageError" do
+    it "does not re-apply middleware to messages re-buffered after an InvalidMessageError" do
       valid = build(:valid_message, payload: "value")
       # Valid payload but invalid topic, so validation aborts the batch before anything dispatches
       invalid = build(:valid_message, topic: "bad topic!", payload: "bad")
