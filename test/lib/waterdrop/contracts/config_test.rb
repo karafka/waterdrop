@@ -180,7 +180,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:deliver] }
+    it { assert_equal({ deliver: "must be true or false" }, @contract_errors) }
   end
 
   describe "when kafka is missing" do
@@ -214,6 +214,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
+      it { assert_equal({ "kafka.not_a_symbol": "All keys under the kafka settings scope must be symbols" }, @contract_errors) }
     end
   end
 
@@ -425,7 +426,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:wait_on_queue_full] }
+    it { assert_equal({ wait_on_queue_full: "must be true or false" }, @contract_errors) }
   end
 
   describe "when reload_on_transaction_fatal_error is not a boolean" do
@@ -436,7 +437,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:reload_on_transaction_fatal_error] }
+    it { assert_equal({ reload_on_transaction_fatal_error: "must be true or false" }, @contract_errors) }
   end
 
   describe "when instrument_on_wait_queue_full is not a boolean" do
@@ -447,7 +448,18 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:instrument_on_wait_queue_full] }
+    it { assert_equal({ instrument_on_wait_queue_full: "must be true or false" }, @contract_errors) }
+  end
+
+  describe "when reload_on_idempotent_fatal_error is not a boolean" do
+    before {
+      @config[:reload_on_idempotent_fatal_error] = 0
+      @contract_result = described_class.new.call(@config)
+      @contract_errors = @contract_result.errors.to_h
+    }
+
+    it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ reload_on_idempotent_fatal_error: "must be true or false" }, @contract_errors) }
   end
 
   describe "when wait_backoff_on_queue_full is not a numeric" do

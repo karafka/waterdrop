@@ -44,7 +44,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:default] }
+    it { assert_equal({ default: "must be true or false" }, @contract_errors) }
   end
 
   describe "when max_wait_timeout is missing" do
@@ -100,6 +100,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
+      it { assert_equal({ "kafka.invalid_key": "All keys under the kafka settings scope must be symbols" }, @contract_errors) }
     end
   end
 
