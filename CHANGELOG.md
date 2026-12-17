@@ -1,5 +1,8 @@
 # WaterDrop changelog
 
+## v2.11.0 (Unreleased)
+- **[Breaking]** Rename the invalid-input errors to `Invalid<Noun>Error`, no aliases: `ConfigurationInvalidError` -> `InvalidConfigurationError`, `VariantInvalidError` -> `InvalidVariantError`, `MessageInvalidError` -> `InvalidMessageError`, `TransactionalOffsetInvalidError` -> `InvalidTransactionalOffsetError`, `StatusInvalidError` -> `InvalidStatusError`. Rescue the new names.
+
 ## v2.10.13 (2026-12-15)
 - [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.
 - [Maintenance] Package only the runtime files (`lib/`, `config/`, `CHANGELOG.md`, `LICENSE` and `README.md`) in the gem to reduce the package size.

@@ -13,7 +13,7 @@ module WaterDrop
       # @raise [Rdkafka::RdkafkaError] When adding the message to rdkafka's queue failed
       # @raise [Rdkafka::Producer::WaitTimeoutError] When the timeout has been reached and the
       #   handle is still pending
-      # @raise [Errors::MessageInvalidError] When provided message details are invalid and the
+      # @raise [Errors::InvalidMessageError] When provided message details are invalid and the
       #   message could not be sent to Kafka
       def produce_sync(message)
         message = middleware.run(message)
@@ -60,7 +60,7 @@ module WaterDrop
       # @raise [Rdkafka::RdkafkaError] When adding the messages to rdkafka's queue failed
       # @raise [Rdkafka::Producer::WaitTimeoutError] When the timeout has been reached and some
       #   handles are still pending
-      # @raise [Errors::MessageInvalidError] When any of the provided messages details are invalid
+      # @raise [Errors::InvalidMessageError] When any of the provided messages details are invalid
       #   and the message could not be sent to Kafka
       # @raise [Errors::ProducerClosedError] When the producer got closed mid-batch. Its
       #   `#dispatched` holds the handlers of the messages dispatched before that

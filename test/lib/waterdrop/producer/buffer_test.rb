@@ -3,7 +3,7 @@
 describe WaterDrop::Producer::Buffer do
   before do
     @producer = build(:producer)
-    @invalid_error = WaterDrop::Errors::MessageInvalidError
+    @invalid_error = WaterDrop::Errors::InvalidMessageError
   end
 
   after do
@@ -423,7 +423,7 @@ describe WaterDrop::Producer::Buffer do
       assert_equal(1, message[:payload].scan("-mw").size)
     end
 
-    it "does not re-apply middleware to messages re-buffered after a MessageInvalidError" do
+    it "does not re-apply middleware to messages re-buffered after a InvalidMessageError" do
       valid = build(:valid_message, payload: "value")
       # Valid payload but invalid topic, so validation aborts the batch before anything dispatches
       invalid = build(:valid_message, topic: "bad topic!", payload: "bad")
@@ -459,7 +459,7 @@ describe WaterDrop::Producer::Buffer do
       producer = build(:producer, kafka: { "bootstrap.servers": "" })
       producer.buffer_many(Array.new(3) { build(:valid_message) })
 
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) { producer.flush_sync }
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) { producer.flush_sync }
 
       assert_equal(3, producer.messages.size)
     ensure

@@ -9,10 +9,10 @@ describe_current do
   describe "#setup" do
     context "when configuration has errors" do
       before do
-        @error_class = WaterDrop::Errors::ConfigurationInvalidError
+        @error_class = WaterDrop::Errors::InvalidConfigurationError
       end
 
-      it "raise ConfigurationInvalidError exception" do
+      it "raise InvalidConfigurationError exception" do
         error = assert_raises(@error_class) do
           described_class.new.setup { |config| config.kafka = { "a" => true } }
         end
@@ -25,7 +25,7 @@ describe_current do
         @kafka_config = { :"bootstrap.servers" => BOOTSTRAP_SERVERS, rand.to_s.to_sym => rand }
       end
 
-      it "not raise ConfigurationInvalidError exception" do
+      it "not raise InvalidConfigurationError exception" do
         @config.setup { |config| config.kafka = @kafka_config }
       end
     end
@@ -240,7 +240,7 @@ describe_current do
       end
 
       it "raises and leaves the rdkafka ttl untouched when invalid" do
-        assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+        assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
           @config.setup do |config|
             config.kafka = @kafka_config
             config.partition_count_cache_ttl_ms = 0

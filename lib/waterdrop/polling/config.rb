@@ -40,7 +40,7 @@ module WaterDrop
 
           Contracts::PollerConfig.new.validate!(
             self.config.to_h,
-            Errors::ConfigurationInvalidError
+            Errors::InvalidConfigurationError
           )
         end
       end

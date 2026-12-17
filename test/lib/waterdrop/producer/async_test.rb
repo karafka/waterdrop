@@ -13,7 +13,7 @@ describe_current do
         @message = build(:invalid_message)
       end
 
-      it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce_async(@message) } }
+      it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce_async(@message) } }
     end
 
     context "when message is valid" do
@@ -77,7 +77,7 @@ describe_current do
         @producer.middleware.append mid
       end
 
-      it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce_async(@message) } }
+      it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce_async(@message) } }
     end
 
     context "when inline error occurs in librdkafka and we do not retry on queue full" do
@@ -231,7 +231,7 @@ describe_current do
         @messages = Array.new(10) { build(:invalid_message) }
       end
 
-      it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce_many_async(@messages) } }
+      it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce_many_async(@messages) } }
     end
 
     context "when the last message out of a batch is invalid" do
@@ -239,7 +239,7 @@ describe_current do
         @messages = [build(:valid_message), build(:invalid_message)]
       end
 
-      it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce_many_async(@messages) } }
+      it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce_many_async(@messages) } }
     end
 
     context "when we have several valid messages" do
@@ -569,7 +569,7 @@ describe_current do
       assert_equal(1, @events.size)
     end
 
-    it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce(build(:invalid_message)) } }
+    it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce(build(:invalid_message)) } }
   end
 
   describe "#produce_many" do

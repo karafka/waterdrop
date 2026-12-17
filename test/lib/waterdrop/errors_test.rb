@@ -7,14 +7,14 @@ describe_current do
     it { assert_operator(@error, :<, StandardError) }
   end
 
-  describe "ConfigurationInvalidError" do
-    before { @error = described_class::ConfigurationInvalidError }
+  describe "InvalidConfigurationError" do
+    before { @error = described_class::InvalidConfigurationError }
 
     it { assert_operator(@error, :<, described_class::BaseError) }
   end
 
-  describe "VariantInvalidError" do
-    before { @error = described_class::VariantInvalidError }
+  describe "InvalidVariantError" do
+    before { @error = described_class::InvalidVariantError }
 
     it { assert_operator(@error, :<, described_class::BaseError) }
   end
@@ -52,14 +52,14 @@ describe_current do
     it { assert_operator(@error, :<, described_class::BaseError) }
   end
 
-  describe "MessageInvalidError" do
-    before { @error = described_class::MessageInvalidError }
+  describe "InvalidMessageError" do
+    before { @error = described_class::InvalidMessageError }
 
     it { assert_operator(@error, :<, described_class::BaseError) }
   end
 
-  describe "StatusInvalidError" do
-    before { @error = described_class::StatusInvalidError }
+  describe "InvalidStatusError" do
+    before { @error = described_class::InvalidStatusError }
 
     it { assert_operator(@error, :<, described_class::BaseError) }
   end

@@ -13,7 +13,7 @@ module WaterDrop
         def new(producer)
           Contracts::KafkaConfig.new.validate!(
             { kafka: producer.config.kafka.to_h },
-            Errors::ConfigurationInvalidError
+            Errors::InvalidConfigurationError
           )
 
           monitor = producer.config.monitor

@@ -714,7 +714,7 @@ describe_current do
         config.max_payload_size = -1 # This will cause validation to fail during producer creation
       end
 
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         broken_pool.with(&:id)
       end
     end

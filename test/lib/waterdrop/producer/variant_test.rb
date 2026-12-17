@@ -3,7 +3,7 @@
 describe_current do
   before do
     @producer = build(:producer)
-    @config_error = WaterDrop::Errors::VariantInvalidError
+    @config_error = WaterDrop::Errors::InvalidVariantError
     @produce_error = WaterDrop::Errors::ProduceError
     @rd_config_error = Rdkafka::Config::ConfigError
     @topic = generate_topic
