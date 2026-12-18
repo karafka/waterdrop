@@ -7,10 +7,10 @@ module WaterDrop
     BaseError = Class.new(StandardError)
 
     # Raised when configuration doesn't match with validation contract
-    ConfigurationInvalidError = Class.new(BaseError)
+    InvalidConfigurationError = Class.new(BaseError)
 
     # Raised when variant alteration is not valid
-    VariantInvalidError = Class.new(BaseError)
+    InvalidVariantError = Class.new(BaseError)
 
     # Raised when we want to use a producer that was not configured
     ProducerNotConfiguredError = Class.new(BaseError)
@@ -39,17 +39,17 @@ module WaterDrop
     ProducerTransactionalCloseAttemptError = Class.new(BaseError)
 
     # Raised when we want to send a message that is invalid (impossible topic, etc)
-    MessageInvalidError = Class.new(BaseError)
+    InvalidMessageError = Class.new(BaseError)
 
     # Raised when we want to commit transactional offset and the input is invalid
-    TransactionalOffsetInvalidError = Class.new(BaseError)
+    InvalidTransactionalOffsetError = Class.new(BaseError)
 
     # Raised when transaction attempt happens on a non-transactional producer
     ProducerNotTransactionalError = Class.new(BaseError)
 
     # Raised when we've got an unexpected status. This should never happen. If it does, please
     # contact us as it is an error.
-    StatusInvalidError = Class.new(BaseError)
+    InvalidStatusError = Class.new(BaseError)
 
     # Raised when there is an inline error during single message produce operations
     ProduceError = Class.new(BaseError)

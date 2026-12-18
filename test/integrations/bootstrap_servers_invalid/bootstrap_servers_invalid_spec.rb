@@ -3,7 +3,7 @@
 # Integration test for a producer whose `bootstrap.servers` comes from an unset or empty ENV
 # variable, or that has no kafka config at all.
 #
-# Its first `produce_sync` raises `WaterDrop::Errors::ConfigurationInvalidError` naming
+# Its first `produce_sync` raises `WaterDrop::Errors::InvalidConfigurationError` naming
 # `kafka.bootstrap.servers` right away, instead of blocking until `message.timeout.ms` and failing
 # like an unreachable broker. A producer with the `Buffered` client does not need the setting.
 
@@ -35,8 +35,8 @@ setups.each do |label, setup|
 
   elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
 
-  unless error.is_a?(WaterDrop::Errors::ConfigurationInvalidError)
-    warn "FAIL: #{label}: expected ConfigurationInvalidError, got #{error.inspect}"
+  unless error.is_a?(WaterDrop::Errors::InvalidConfigurationError)
+    warn "FAIL: #{label}: expected InvalidConfigurationError, got #{error.inspect}"
     exit(1)
   end
 

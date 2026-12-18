@@ -15,7 +15,7 @@ describe_current do
         @message = build(:invalid_message)
       end
 
-      it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce_sync(@message) } }
+      it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce_sync(@message) } }
     end
 
     context "when message is valid" do
@@ -39,7 +39,7 @@ describe_current do
         @message = build(:valid_message, topic: @topic_name, headers: { "a" => %i[b c] })
       end
 
-      it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce_sync(@message) } }
+      it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce_sync(@message) } }
     end
 
     context "when message is valid and with label" do
@@ -172,7 +172,7 @@ describe_current do
         @messages = Array.new(10) { build(:invalid_message) }
       end
 
-      it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce_many_sync(@messages) } }
+      it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce_many_sync(@messages) } }
     end
 
     context "when the last message out of a batch is invalid" do
@@ -180,7 +180,7 @@ describe_current do
         @messages = [build(:valid_message, topic: @topic_name), build(:invalid_message)]
       end
 
-      it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce_many_sync(@messages) } }
+      it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce_many_sync(@messages) } }
     end
 
     context "when we have several valid messages" do
@@ -540,7 +540,7 @@ describe_current do
       assert_equal(1, @events.size)
     end
 
-    it { assert_raises(WaterDrop::Errors::MessageInvalidError) { @producer.produce!(build(:invalid_message)) } }
+    it { assert_raises(WaterDrop::Errors::InvalidMessageError) { @producer.produce!(build(:invalid_message)) } }
   end
 
   describe "#produce_many!" do

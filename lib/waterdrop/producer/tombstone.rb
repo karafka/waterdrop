@@ -20,7 +20,7 @@ module WaterDrop
       #
       # @return [Rdkafka::Producer::DeliveryReport] delivery report
       #
-      # @raise [Errors::MessageInvalidError] When `:key` or `:partition` is missing
+      # @raise [Errors::InvalidMessageError] When `:key` or `:partition` is missing
       def tombstone_sync(message)
         produce_sync(prepare_tombstone(message))
       end
@@ -34,7 +34,7 @@ module WaterDrop
       #
       # @return [Rdkafka::Producer::DeliveryHandle] delivery handle
       #
-      # @raise [Errors::MessageInvalidError] When `:key` or `:partition` is missing
+      # @raise [Errors::InvalidMessageError] When `:key` or `:partition` is missing
       def tombstone_async(message)
         produce_async(prepare_tombstone(message))
       end
@@ -48,7 +48,7 @@ module WaterDrop
       #
       # @return [Array<Rdkafka::Producer::DeliveryHandle>] delivery handles
       #
-      # @raise [Errors::MessageInvalidError] When any message is missing `:key` or `:partition`
+      # @raise [Errors::InvalidMessageError] When any message is missing `:key` or `:partition`
       def tombstone_many_sync(messages)
         produce_many_sync(messages.map { |message| prepare_tombstone(message) })
       end
@@ -62,7 +62,7 @@ module WaterDrop
       #
       # @return [Array<Rdkafka::Producer::DeliveryHandle>] delivery handles
       #
-      # @raise [Errors::MessageInvalidError] When any message is missing `:key` or `:partition`
+      # @raise [Errors::InvalidMessageError] When any message is missing `:key` or `:partition`
       def tombstone_many_async(messages)
         produce_many_async(messages.map { |message| prepare_tombstone(message) })
       end
@@ -76,12 +76,12 @@ module WaterDrop
       #
       # @param message [Hash] the original message hash
       # @return [Hash] a new message hash with payload set to nil
-      # @raise [Errors::MessageInvalidError] when key or partition is missing
+      # @raise [Errors::InvalidMessageError] when key or partition is missing
       def prepare_tombstone(message)
         message = message.dup
         message[:payload] = nil
 
-        CONTRACT.validate!(message, Errors::MessageInvalidError)
+        CONTRACT.validate!(message, Errors::InvalidMessageError)
 
         message
       end

@@ -459,7 +459,7 @@ module WaterDrop
               flush_buffer(true)
             rescue Errors::ProduceError
               nil
-            rescue Errors::ConfigurationInvalidError => e
+            rescue Errors::InvalidConfigurationError => e
               # The client could not be built (invalid kafka config), so nothing was dispatched and
               # nothing reported it yet.
               @monitor.instrument(
@@ -585,12 +585,12 @@ module WaterDrop
     # was already closed
     # @raise [Errors::ProducerNotConfiguredError] when the producer is not configured
     # @raise [Errors::ProducerClosedError] when the producer is closing or closed
-    # @raise [Errors::StatusInvalidError] when the producer is in an unknown state
+    # @raise [Errors::InvalidStatusError] when the producer is in an unknown state
     def ensure_active!
       # Capture the lifecycle state once. Another thread may be transitioning the producer between
       # states (for example configured -> connected while reloading the client after a fatal error),
       # and issuing several @status predicate calls here could otherwise observe an inconsistent mix
-      # of states and raise StatusInvalidError for what is in fact a valid, active producer.
+      # of states and raise InvalidStatusError for what is in fact a valid, active producer.
       state = @status.to_sym
 
       return if Status::ACTIVE_STATES.include?(state)
@@ -601,15 +601,15 @@ module WaterDrop
       raise Errors::ProducerClosedError, id if state == :closed
 
       # This should never happen
-      raise Errors::StatusInvalidError, [id, state.to_s]
+      raise Errors::InvalidStatusError, [id, state.to_s]
     end
 
     # Ensures that the message we want to send out to Kafka is actually valid and that it can be
     # sent there
     # @param message [Hash] message we want to send
-    # @raise [Errors::MessageInvalidError]
+    # @raise [Errors::InvalidMessageError]
     def validate_message!(message)
-      @contract.validate!(message, Errors::MessageInvalidError)
+      @contract.validate!(message, Errors::InvalidMessageError)
     end
 
     # Waits on a given handler

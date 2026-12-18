@@ -854,7 +854,7 @@ describe_current do
         @producer.client.stubs(:send_offsets_to_transaction)
 
         @producer.transaction do
-          assert_raises(WaterDrop::Errors::TransactionalOffsetInvalidError) do
+          assert_raises(WaterDrop::Errors::InvalidTransactionalOffsetError) do
             @producer.transaction_mark_as_consumed(@consumer, @message)
           end
         end

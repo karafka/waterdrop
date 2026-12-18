@@ -510,7 +510,7 @@ describe_current do
 
     context "when status is invalid" do
       before do
-        @expected_error = WaterDrop::Errors::StatusInvalidError
+        @expected_error = WaterDrop::Errors::InvalidStatusError
       end
 
       it do
@@ -919,13 +919,13 @@ describe_current do
         end
 
         it "expect produce_sync to raise a config error right away" do
-          assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+          assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
             @producer.produce_sync(@message)
           end
         end
 
         it "expect produce_async to raise a config error right away" do
-          assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+          assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
             @producer.produce_async(@message)
           end
         end
@@ -939,7 +939,7 @@ describe_current do
 
           assert_predicate(@producer.status, :closed?)
           assert_equal(["producer.close.error"], events.map { |event| event[:type] })
-          assert_kind_of(WaterDrop::Errors::ConfigurationInvalidError, events.first[:error])
+          assert_kind_of(WaterDrop::Errors::InvalidConfigurationError, events.first[:error])
         end
       end
     end
@@ -952,7 +952,7 @@ describe_current do
       after { @producer.close }
 
       it "expect to raise a config error on first use" do
-        assert_raises(WaterDrop::Errors::ConfigurationInvalidError) { @producer.client }
+        assert_raises(WaterDrop::Errors::InvalidConfigurationError) { @producer.client }
       end
     end
 

@@ -232,7 +232,7 @@ module WaterDrop
 
         merge_kafka_defaults!(config)
 
-        Contracts::Config.new.validate!(config.to_h, Errors::ConfigurationInvalidError)
+        Contracts::Config.new.validate!(config.to_h, Errors::InvalidConfigurationError)
 
         ::Rdkafka::Config.logger = config.logger
 

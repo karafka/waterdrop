@@ -7,7 +7,7 @@
 # messages were already removed from @messages and were never restored, so valid, already-buffered
 # messages were lost permanently with only an exception surfaced. Two real, unmocked triggers:
 #
-#   1. A single invalid message in the buffer makes produce_many_* raise MessageInvalidError BEFORE
+#   1. A single invalid message in the buffer makes produce_many_* raise InvalidMessageError BEFORE
 #      anything is dispatched, taking every valid message in the batch down with it.
 #   2. A mid-batch inline error (local queue full) leaves the unsent remainder of the batch lost.
 #
@@ -37,7 +37,7 @@ validation_producer.buffer(topic: topic, payload: 123)
 begin
   validation_producer.flush_sync
   failures << "validation: expected flush_sync to raise on the invalid message"
-rescue WaterDrop::Errors::MessageInvalidError, WaterDrop::Errors::ProduceManyError
+rescue WaterDrop::Errors::InvalidMessageError, WaterDrop::Errors::ProduceManyError
   # expected
 end
 

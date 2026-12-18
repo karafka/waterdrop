@@ -174,7 +174,7 @@ module WaterDrop
             message: message,
             offset_metadata: offset_metadata
           },
-          Errors::TransactionalOffsetInvalidError
+          Errors::InvalidTransactionalOffsetError
         )
 
         details = { message: message, offset_metadata: offset_metadata }

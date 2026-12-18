@@ -38,7 +38,7 @@ begin
   # Try to produce with the variant to trigger validation if deferred
   topic_name = generate_topic("idem-variant-acks")
   variant.produce_sync(topic: topic_name, payload: "test")
-rescue WaterDrop::Errors::VariantInvalidError => e
+rescue WaterDrop::Errors::InvalidVariantError => e
   # This is the expected error
   correct_error_raised = true
   error_message = e.message
@@ -51,7 +51,7 @@ producer.close
 
 # Verify results:
 # 1. Variant should not have been created successfully
-# 2. VariantInvalidError should have been raised
+# 2. InvalidVariantError should have been raised
 success = !variant_created && correct_error_raised
 
 if success

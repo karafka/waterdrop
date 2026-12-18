@@ -3,7 +3,7 @@
 # Integration test for WaterDrop variant input validation.
 #
 # A variant built with `topic_config: nil` or `max_wait_timeout: nil` raises
-# `WaterDrop::Errors::VariantInvalidError`. A variant that omits both keys uses the producer
+# `WaterDrop::Errors::InvalidVariantError`. A variant that omits both keys uses the producer
 # defaults, and the producer keeps producing.
 
 require "waterdrop"
@@ -27,15 +27,15 @@ topic = generate_topic("variant-nil")
 
 raised = raised_class { producer.with(topic_config: nil) }
 
-unless raised == WaterDrop::Errors::VariantInvalidError
-  warn "FAIL: topic_config: nil: expected VariantInvalidError, got #{raised.inspect}"
+unless raised == WaterDrop::Errors::InvalidVariantError
+  warn "FAIL: topic_config: nil: expected InvalidVariantError, got #{raised.inspect}"
   exit(1)
 end
 
 raised = raised_class { producer.with(max_wait_timeout: nil) }
 
-unless raised == WaterDrop::Errors::VariantInvalidError
-  warn "FAIL: max_wait_timeout: nil: expected VariantInvalidError, got #{raised.inspect}"
+unless raised == WaterDrop::Errors::InvalidVariantError
+  warn "FAIL: max_wait_timeout: nil: expected InvalidVariantError, got #{raised.inspect}"
   exit(1)
 end
 

@@ -23,7 +23,7 @@ describe_current do
     end
 
     it "validates configuration" do
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         described_class.setup do |config|
           config.thread_priority = 10
         end
