@@ -7,7 +7,7 @@ module WaterDrop
       # Adds given message into the internal producer buffer without flushing it to Kafka
       #
       # @param message [Hash] hash that complies with the {Contracts::Message} contract
-      # @raise [Errors::MessageInvalidError] When provided message details are invalid and the
+      # @raise [Errors::InvalidMessageError] When provided message details are invalid and the
       #   message could not be sent to Kafka
       def buffer(message)
         ensure_active!
@@ -37,7 +37,7 @@ module WaterDrop
       #
       # @param messages [Array<Hash>] array with messages that comply with the
       #   {Contracts::Message} contract
-      # @raise [Errors::MessageInvalidError] When any of the provided messages details are invalid
+      # @raise [Errors::InvalidMessageError] When any of the provided messages details are invalid
       #   and the message could not be sent to Kafka
       def buffer_many(messages)
         ensure_active!
@@ -172,7 +172,7 @@ module WaterDrop
         requeue_unflushed(transactional? ? data_for_dispatch : data_for_dispatch.drop(e.dispatched.size))
 
         raise
-      rescue Errors::MessageInvalidError, Errors::ConfigurationInvalidError
+      rescue Errors::InvalidMessageError, Errors::InvalidConfigurationError
         # Validation (of messages, or of the kafka config when the client is built) runs before
         # anything is dispatched, so nothing reached librdkafka. Restore the whole batch instead of
         # dropping valid messages.

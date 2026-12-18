@@ -427,7 +427,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { refute_empty @errors[:headers] }
+      it { assert_equal({ headers: "all headers keys must be of type String" }, @errors) }
     end
 
     describe "when headers value is not a string or array of strings" do
@@ -438,7 +438,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { refute_empty @errors[:headers] }
+      it { assert_equal({ headers: "all headers values must be strings or arrays of strings" }, @errors) }
     end
 
     describe "when headers value is an array with non-string elements" do
@@ -449,7 +449,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { refute_empty @errors[:headers] }
+      it { assert_equal({ headers: "all headers values must be strings or arrays of strings" }, @errors) }
     end
 
     describe "when headers value is a valid string" do

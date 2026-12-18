@@ -30,7 +30,7 @@ describe_current do
     end
 
     it "validates configuration" do
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         described_class.setup do |config|
           config.thread_priority = 10 # Invalid: must be -3 to 3
         end
@@ -64,7 +64,7 @@ describe_current do
 
   describe "validation" do
     it "rejects thread_priority below -3" do
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         described_class.setup do |config|
           config.thread_priority = -4
         end
@@ -72,7 +72,7 @@ describe_current do
     end
 
     it "rejects thread_priority above 3" do
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         described_class.setup do |config|
           config.thread_priority = 4
         end
@@ -92,7 +92,7 @@ describe_current do
     end
 
     it "rejects poll_timeout below 1" do
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         described_class.setup do |config|
           config.poll_timeout = 0
         end
@@ -100,7 +100,7 @@ describe_current do
     end
 
     it "rejects non-integer poll_timeout" do
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         described_class.setup do |config|
           config.poll_timeout = 1.5
         end
@@ -108,7 +108,7 @@ describe_current do
     end
 
     it "rejects backoff_min below 1" do
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         described_class.setup do |config|
           config.backoff_min = 0
         end
@@ -116,7 +116,7 @@ describe_current do
     end
 
     it "rejects backoff_max below 1" do
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         described_class.setup do |config|
           config.backoff_max = 0
         end
@@ -124,7 +124,7 @@ describe_current do
     end
 
     it "rejects backoff_max less than backoff_min" do
-      assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+      assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
         described_class.setup do |config|
           config.backoff_min = 1000
           config.backoff_max = 100

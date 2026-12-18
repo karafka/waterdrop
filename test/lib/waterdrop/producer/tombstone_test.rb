@@ -45,24 +45,24 @@ describe_current do
     end
 
     context "when key is missing" do
-      it "expect to raise MessageInvalidError" do
-        assert_raises(WaterDrop::Errors::MessageInvalidError) do
+      it "expect to raise InvalidMessageError" do
+        assert_raises(WaterDrop::Errors::InvalidMessageError) do
           @producer.tombstone_sync(topic: @topic_name, partition: 0)
         end
       end
     end
 
     context "when key is nil" do
-      it "expect to raise MessageInvalidError" do
-        assert_raises(WaterDrop::Errors::MessageInvalidError) do
+      it "expect to raise InvalidMessageError" do
+        assert_raises(WaterDrop::Errors::InvalidMessageError) do
           @producer.tombstone_sync(topic: @topic_name, key: nil, partition: 0)
         end
       end
     end
 
     context "when partition is missing" do
-      it "expect to raise MessageInvalidError" do
-        assert_raises(WaterDrop::Errors::MessageInvalidError) do
+      it "expect to raise InvalidMessageError" do
+        assert_raises(WaterDrop::Errors::InvalidMessageError) do
           @producer.tombstone_sync(topic: @topic_name, key: "user-123")
         end
       end
@@ -79,16 +79,16 @@ describe_current do
     end
 
     context "when key is missing" do
-      it "expect to raise MessageInvalidError" do
-        assert_raises(WaterDrop::Errors::MessageInvalidError) do
+      it "expect to raise InvalidMessageError" do
+        assert_raises(WaterDrop::Errors::InvalidMessageError) do
           @producer.tombstone_async(topic: @topic_name, partition: 0)
         end
       end
     end
 
     context "when partition is missing" do
-      it "expect to raise MessageInvalidError" do
-        assert_raises(WaterDrop::Errors::MessageInvalidError) do
+      it "expect to raise InvalidMessageError" do
+        assert_raises(WaterDrop::Errors::InvalidMessageError) do
           @producer.tombstone_async(topic: @topic_name, key: "user-123")
         end
       end
@@ -112,13 +112,13 @@ describe_current do
     end
 
     context "when one message is missing key" do
-      it "expect to raise MessageInvalidError" do
+      it "expect to raise InvalidMessageError" do
         messages = [
           { topic: @topic_name, key: "k1", partition: 0 },
           { topic: @topic_name, partition: 0 }
         ]
 
-        assert_raises(WaterDrop::Errors::MessageInvalidError) do
+        assert_raises(WaterDrop::Errors::InvalidMessageError) do
           @producer.tombstone_many_sync(messages)
         end
       end
@@ -142,13 +142,13 @@ describe_current do
     end
 
     context "when one message is missing partition" do
-      it "expect to raise MessageInvalidError" do
+      it "expect to raise InvalidMessageError" do
         messages = [
           { topic: @topic_name, key: "k1", partition: 0 },
           { topic: @topic_name, key: "k2" }
         ]
 
-        assert_raises(WaterDrop::Errors::MessageInvalidError) do
+        assert_raises(WaterDrop::Errors::InvalidMessageError) do
           @producer.tombstone_many_async(messages)
         end
       end
@@ -170,8 +170,8 @@ describe_current do
       assert_kind_of(Rdkafka::Producer::DeliveryHandle, result)
     end
 
-    it "expect to raise MessageInvalidError without a key" do
-      assert_raises(WaterDrop::Errors::MessageInvalidError) do
+    it "expect to raise InvalidMessageError without a key" do
+      assert_raises(WaterDrop::Errors::InvalidMessageError) do
         @producer.tombstone(topic: @topic_name, partition: 0)
       end
     end

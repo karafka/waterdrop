@@ -63,7 +63,7 @@ module WaterDrop
         @buffer_target = default ? producer : ConfigBuffer.new(producer, topic_config)
         super(producer)
 
-        CONTRACT.validate!(to_h, Errors::VariantInvalidError)
+        CONTRACT.validate!(to_h, Errors::InvalidVariantError)
       end
 
       # @return [Boolean] is this a default variant for this producer

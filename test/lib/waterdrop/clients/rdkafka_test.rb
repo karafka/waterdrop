@@ -194,7 +194,7 @@ describe_current do
         it "expect to raise a config error naming the setting before building rdkafka" do
           ::Rdkafka::Config.expects(:new).never
 
-          error = assert_raises(WaterDrop::Errors::ConfigurationInvalidError) do
+          error = assert_raises(WaterDrop::Errors::InvalidConfigurationError) do
             described_class.new(@invalid_producer)
           end
 

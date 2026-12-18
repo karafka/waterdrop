@@ -30,7 +30,7 @@ begin
     warn %(FAIL: "false" producer acks: 0 variant reported offset #{report.offset})
     exit(1)
   end
-rescue WaterDrop::Errors::VariantInvalidError => e
+rescue WaterDrop::Errors::InvalidVariantError => e
   warn %(FAIL: "false" producer refused an acks: 0 variant: #{e.message})
   exit(1)
 end
@@ -47,7 +47,7 @@ end
 refused = begin
   producer.variant(topic_config: { acks: 0 })
   false
-rescue WaterDrop::Errors::VariantInvalidError
+rescue WaterDrop::Errors::InvalidVariantError
   true
 end
 
