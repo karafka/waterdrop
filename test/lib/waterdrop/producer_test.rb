@@ -441,6 +441,33 @@ describe_current do
         assert_predicate(@producer.status, :closed?)
       end
     end
+
+    context "when called from a delivery callback on the rdkafka polling thread" do
+      before do
+        @producer = build(:producer, polling_mode: :thread)
+      end
+
+      it "expect to hand the close over to another thread and close fully" do
+        result = nil
+
+        @producer.monitor.subscribe("message.acknowledged") do |_event|
+          next if result
+
+          @producer.close
+          result = :returned
+        rescue => e
+          result = e
+        end
+
+        client = @producer.client
+        @producer.produce_async(topic: @topic_name, payload: "close-from-callback")
+        wait_until { @producer.status.closed? || result.is_a?(Exception) }
+
+        assert_equal(:returned, result)
+        assert_predicate(@producer.status, :closed?)
+        assert_predicate(client, :closed?)
+      end
+    end
   end
 
   describe "#close!" do
