@@ -15,17 +15,11 @@ BOOTSTRAP_SERVERS = ENV.fetch("BOOTSTRAP_SERVERS", "127.0.0.1:9092")
 STATISTICS_INTERVAL_MS = 100
 MAX_WAIT_SECONDS = 15
 
-# Minimal stand-in for the `dogstatsd-ruby` client. The unsupported scope raises before
-# anything is reported, so calls only need to be recorded.
+# Stub for the `dogstatsd-ruby` client (not a dependency). The listener reports message and
+# error events through it; this spec does not check those calls.
 dd_client = Class.new do
-  attr_reader :calls
-
-  def initialize
-    @calls = []
-  end
-
   %i[count gauge histogram increment decrement].each do |name|
-    define_method(name) { |*args| @calls << [name, args] }
+    define_method(name) { |*| }
   end
 end.new
 
