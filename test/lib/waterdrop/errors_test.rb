@@ -82,6 +82,18 @@ describe_current do
     it { assert_operator(@error, :<, described_class::BaseError) }
   end
 
+  describe "UnsupportedCaseError" do
+    before { @error = described_class::UnsupportedCaseError }
+
+    it { assert_operator(@error, :<, described_class::BaseError) }
+  end
+
+  describe "ConnectionPoolNotConfiguredError" do
+    before { @error = described_class::ConnectionPoolNotConfiguredError }
+
+    it { assert_operator(@error, :<, described_class::BaseError) }
+  end
+
   # Aliases for better DX
   describe "root AbortTransaction" do
     before { @error = WaterDrop::AbortTransaction }
