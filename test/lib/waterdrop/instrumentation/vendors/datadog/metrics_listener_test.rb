@@ -247,7 +247,10 @@ describe_current do
     end
 
     it do
-      assert_raises(ArgumentError) { @listener.send(:report_metric, @metric, @statistics) }
+      error = assert_raises(WaterDrop::Errors::UnsupportedCaseError) do
+        @listener.send(:report_metric, @metric, @statistics)
+      end
+      assert_equal("na", error.message)
     end
   end
 

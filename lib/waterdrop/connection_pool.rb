@@ -87,14 +87,16 @@ module WaterDrop
       #
       # @yield [producer] Producer from the global pool
       # @return [Object] Result of the block
-      # @raise [RuntimeError] If no global pool is configured
+      # @raise [Errors::ConnectionPoolNotConfiguredError] If no global pool is configured
       #
       # @example
       #   WaterDrop::ConnectionPool.with do |producer|
       #     producer.produce_sync(topic: 'events', payload: 'data')
       #   end
       def with(...)
-        raise "No global connection pool configured. Call setup first." unless @default_pool
+        unless @default_pool
+          raise Errors::ConnectionPoolNotConfiguredError, "No global connection pool configured. Call setup first."
+        end
 
         @default_pool.with(...)
       end
@@ -155,7 +157,7 @@ module WaterDrop
       #
       # @yield [producer] Producer from the global pool with an active transaction
       # @return [Object] Result of the block
-      # @raise [RuntimeError] If no global pool is configured
+      # @raise [Errors::ConnectionPoolNotConfiguredError] If no global pool is configured
       #
       # @example
       #   WaterDrop::ConnectionPool.transaction do |producer|
@@ -163,7 +165,9 @@ module WaterDrop
       #     producer.produce(topic: 'events', payload: 'data2')
       #   end
       def transaction(...)
-        raise "No global connection pool configured. Call setup first." unless @default_pool
+        unless @default_pool
+          raise Errors::ConnectionPoolNotConfiguredError, "No global connection pool configured. Call setup first."
+        end
 
         @default_pool.transaction(...)
       end

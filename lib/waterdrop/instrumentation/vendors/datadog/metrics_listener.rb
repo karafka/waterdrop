@@ -238,7 +238,7 @@ module WaterDrop
                 )
               end
             else
-              raise ArgumentError, metric.scope
+              raise Errors::UnsupportedCaseError, metric.scope
             end
           end
         end

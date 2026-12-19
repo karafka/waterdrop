@@ -376,10 +376,11 @@ describe_current do
 
       context "when global pool is not configured" do
         it "raises an error" do
-          error = assert_raises(RuntimeError) do
+          error = assert_raises(WaterDrop::Errors::ConnectionPoolNotConfiguredError) do
             described_class.with { |_producer| "test" }
           end
           assert_equal("No global connection pool configured. Call setup first.", error.message)
+          assert_kind_of(WaterDrop::Errors::BaseError, error)
         end
       end
     end
@@ -612,10 +613,11 @@ describe_current do
 
       context "when global pool is not configured" do
         it "raises an error" do
-          error = assert_raises(RuntimeError) do
+          error = assert_raises(WaterDrop::Errors::ConnectionPoolNotConfiguredError) do
             WaterDrop.with { |_producer| "test" }
           end
           assert_equal("No global connection pool configured. Call setup first.", error.message)
+          assert_kind_of(WaterDrop::Errors::BaseError, error)
         end
       end
     end
@@ -1261,10 +1263,11 @@ describe_current do
       before { described_class.shutdown }
 
       it "raises an error" do
-        error = assert_raises(RuntimeError) do
+        error = assert_raises(WaterDrop::Errors::ConnectionPoolNotConfiguredError) do
           described_class.transaction { |_producer| nil }
         end
         assert_equal("No global connection pool configured. Call setup first.", error.message)
+        assert_kind_of(WaterDrop::Errors::BaseError, error)
       end
     end
   end
