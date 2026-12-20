@@ -495,6 +495,53 @@ describe WaterDrop::Producer::Buffer do
       assert_equal([@bad, @last], @producer.messages)
     end
 
+    it "reports the dispatched messages in error.occurred of produce_many_sync" do
+      dispatched = []
+      @producer.monitor.subscribe("error.occurred") do |event|
+        dispatched << event[:dispatched] if event[:type] == "messages.produce_many_sync"
+      end
+
+      @producer.transaction do
+        @producer.produce_many_sync([@first, @bad, @last])
+      rescue WaterDrop::Errors::ProduceManyError
+        raise WaterDrop::AbortTransaction
+      end
+
+      assert_equal([1], dispatched.map(&:size))
+    end
+
+    it "re-buffers at once a failed flush of another thread while a transaction is open" do
+      opened = Queue.new
+      release = Queue.new
+      dispatched = []
+      other = nil
+
+      # Runs after the flushing thread's own transaction has ended, but before it re-buffers
+      @producer.monitor.subscribe("error.occurred") do |event|
+        next unless event[:type] == "messages.produce_many_sync"
+        next if other
+
+        dispatched << event[:dispatched]
+        other = Thread.new do
+          @producer.transaction do
+            opened << true
+            release.pop
+          end
+        end
+        opened.pop
+      end
+
+      assert_raises(WaterDrop::Errors::ProduceManyError) { @producer.flush_sync }
+      buffered = @producer.messages
+
+      release << true
+      other.join(10)
+
+      assert_equal([@first, @bad, @last], buffered)
+      assert_equal([[]], dispatched)
+      assert_equal([@first, @bad, @last], @producer.messages)
+    end
+
     it "keeps the messages buffered but not flushed when the transaction aborts" do
       @producer.transaction do
         @producer.buffer(@last)
