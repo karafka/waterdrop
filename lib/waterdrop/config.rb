@@ -77,7 +77,8 @@ module WaterDrop
     setting :max_attempts_on_transaction_command, default: 5
     # When a fatal transactional error occurs, should we close and recreate the underlying producer
     # to keep going or should we stop. Since we will open a new instance and the failed transaction
-    # anyhow rolls back, we should be able to safely reload.
+    # anyhow rolls back, we should be able to safely reload. Safe for the transaction only: the
+    # reload purges the whole buffer (messages buffered but not flushed) and emits `buffer.purged`.
     setting :reload_on_transaction_fatal_error, default: true
     # option [Boolean] When a fatal error occurs on idempotent producer, should we automatically
     #   close and recreate the underlying producer to recover and continue sending messages. This

@@ -396,6 +396,212 @@ describe WaterDrop::Producer::Buffer do
     end
   end
 
+  describe "a flush failing inside a transaction" do
+    before do
+      # A client reload purges the whole buffer, so it is off where the abort must keep the batch
+      @producer = build(:transactional_producer, reload_on_transaction_fatal_error: false)
+      @topic = generate_topic
+      create_topic(@topic, partitions: 2)
+      warm_up(@producer)
+
+      @first = build(:valid_message, topic: @topic, payload: "first")
+      @bad = build(:valid_message, topic: @topic, payload: "bad").merge(partition: 7)
+      @last = build(:valid_message, topic: @topic, payload: "last")
+      @producer.buffer_many([@first, @bad, @last])
+    end
+
+    # A delivered message makes the client know the topic partitions, so librdkafka rejects the
+    # unknown one inline, mid-batch, instead of queueing it. Aborted, so no consumer sees it.
+    def warm_up(producer)
+      producer.transaction do
+        producer.produce_sync(topic: @topic, payload: "warm-up")
+        raise WaterDrop::AbortTransaction
+      end
+    end
+
+    def flush_rescued(flush)
+      @producer.public_send(flush)
+    rescue WaterDrop::Errors::ProduceManyError => e
+      e
+    end
+
+    def retry_flush
+      @bad.delete(:partition)
+      @producer.flush_sync
+    end
+
+    def committed_payloads
+      consume_payloads(@topic, isolation_level: "read_committed").sort
+    end
+
+    %i[flush_sync flush_async].each do |flush|
+      it "re-buffers only the undispatched messages when the transaction commits (#{flush})" do
+        error = nil
+        @producer.transaction { error = flush_rescued(flush) }
+
+        assert_equal(1, error.dispatched.size)
+        assert_equal([@bad, @last], @producer.messages)
+
+        retry_flush
+
+        assert_empty(@producer.messages)
+        assert_equal(%w[bad first last], committed_payloads)
+      end
+
+      it "re-buffers the whole batch when the transaction aborts on the error (#{flush})" do
+        assert_raises(WaterDrop::Errors::ProduceManyError) do
+          @producer.transaction { @producer.public_send(flush) }
+        end
+
+        assert_equal([@first, @bad, @last], @producer.messages)
+
+        retry_flush
+
+        assert_equal(%w[bad first last], committed_payloads)
+      end
+
+      it "re-buffers the whole batch on WaterDrop::AbortTransaction (#{flush})" do
+        @producer.transaction do
+          flush_rescued(flush)
+          raise WaterDrop::AbortTransaction
+        end
+
+        assert_equal([@first, @bad, @last], @producer.messages)
+      end
+
+      it "reports the dispatched messages in error.occurred (#{flush})" do
+        dispatched = []
+        @producer.monitor.subscribe("error.occurred") do |event|
+          dispatched << event[:dispatched] if event[:type].start_with?("messages.produce_many")
+        end
+
+        @producer.transaction { flush_rescued(flush) }
+
+        assert_equal(1, dispatched.size)
+        assert_equal(1, dispatched.first.size)
+        assert_kind_of(Rdkafka::Producer::DeliveryHandle, dispatched.first.first)
+      end
+    end
+
+    it "keeps the failed batch out of the buffer until the transaction ends" do
+      inside = nil
+
+      @producer.transaction do
+        flush_rescued(:flush_sync)
+        inside = @producer.messages
+      end
+
+      assert_empty(inside)
+      assert_equal([@bad, @last], @producer.messages)
+    end
+
+    it "keeps the messages buffered but not flushed when the transaction aborts" do
+      @producer.transaction do
+        @producer.buffer(@last)
+        raise WaterDrop::AbortTransaction
+      end
+
+      assert_equal([@first, @bad, @last, @last], @producer.messages)
+    end
+
+    it "re-buffers the whole batch when it fails without a user transaction" do
+      assert_raises(WaterDrop::Errors::ProduceManyError) { @producer.flush_sync }
+
+      assert_equal([@first, @bad, @last], @producer.messages)
+    end
+
+    it "keeps the whole batch buffered when the final flush of close fails" do
+      @producer.close
+
+      assert_equal([@first, @bad, @last], @producer.messages)
+    end
+
+    it "re-buffers the remainders of every failed flush of a committed transaction in order" do
+      second_bad = build(:valid_message, topic: @topic, payload: "bad-2").merge(partition: 7)
+      second_last = build(:valid_message, topic: @topic, payload: "last-2")
+
+      @producer.transaction do
+        flush_rescued(:flush_sync)
+        @producer.buffer_many([second_bad, second_last])
+        flush_rescued(:flush_async)
+      end
+
+      assert_equal([@bad, @last, second_bad, second_last], @producer.messages)
+    end
+
+    it "re-buffers ahead of the messages re-buffered later in the transaction" do
+      invalid = build(:valid_message, topic: "bad topic!", payload: "invalid")
+
+      @producer.transaction do
+        flush_rescued(:flush_sync)
+        @producer.buffer(invalid)
+        assert_raises(@invalid_error) { @producer.flush_sync }
+      end
+
+      assert_equal([@bad, @last, invalid], @producer.messages)
+    end
+
+    it "re-buffers the whole batch when the commit fails" do
+      small_topic = generate_topic
+      create_topic(small_topic, "max.message.bytes": 128)
+
+      assert_raises(Rdkafka::RdkafkaError) do
+        @producer.transaction do
+          flush_rescued(:flush_sync)
+          @producer.produce_async(topic: small_topic, payload: "x" * 512)
+        end
+      end
+
+      assert_equal([@first, @bad, @last], @producer.messages)
+    end
+
+    it "re-buffers only the undispatched messages when a committed listener raises" do
+      @producer.monitor.subscribe("transaction.committed") { raise "listener failure" }
+
+      assert_raises(Rdkafka::RdkafkaError, RuntimeError) do
+        @producer.transaction { flush_rescued(:flush_sync) }
+      end
+
+      assert_equal([@bad, @last], @producer.messages)
+    end
+
+    it "purges the failed batch with the buffer when the abort reloads the client" do
+      producer = build(:transactional_producer)
+      warm_up(producer)
+      producer.buffer_many([@first, @bad, @last])
+      purged = []
+      producer.monitor.subscribe("buffer.purged") { |event| purged << event }
+
+      assert_raises(WaterDrop::Errors::ProduceManyError) do
+        producer.transaction do
+          producer.flush_sync
+        ensure
+          producer.buffer(@last)
+        end
+      end
+
+      assert_equal(1, purged.size)
+      assert_empty(producer.messages)
+    end
+
+    it "runs middleware once on the messages re-buffered when the transaction ends" do
+      @producer.purge
+      @producer.middleware.append(
+        lambda do |message|
+          message[:payload] += "-mw"
+          message
+        end
+      )
+      @producer.buffer_many([@first, @bad, @last])
+
+      @producer.transaction { flush_rescued(:flush_sync) }
+      retry_flush
+
+      assert_equal(%w[bad-mw last-mw], [@bad[:payload], @last[:payload]])
+      assert_equal(%w[bad-mw first-mw last-mw], committed_payloads)
+    end
+  end
+
   # Regression guard for #474 resurfacing through the #892 requeue path.
   describe "middleware on the failed-flush retry path" do
     before do

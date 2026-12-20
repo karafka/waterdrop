@@ -122,11 +122,10 @@ module WaterDrop
           "error.occurred",
           producer_id: id,
           messages: messages,
-          # If it is a transactional producer nothing was successfully dispatched on error, thus
-          # we never return any dispatched handlers. While those messages might have reached
-          # Kafka, in transactional mode they will not be visible to consumers with correct
-          # isolation level.
-          dispatched: transactional? ? EMPTY_ARRAY : dispatched,
+          # The transaction opened for this batch alone has already been aborted, so while those
+          # messages might have reached Kafka, they will not be visible to consumers with correct
+          # isolation level. Inside a user transaction they are, once it commits.
+          dispatched: (transactional? && !transaction_open?) ? EMPTY_ARRAY : dispatched,
           error: re_raised,
           type: "messages.produce_many_sync"
         )

@@ -78,4 +78,11 @@ producer.transaction do
   producer.produce_async(topic: 'my-topic', payload: 'my message')
   producer.produce_async(topic: 'my-topic', payload: 'my message')
 end
+
+# buffering
+producer.buffer(topic: 'my-topic', payload: 'my message')
+producer.buffer(topic: 'my-topic', payload: 'my message')
+producer.flush_sync
 ```
+
+The buffer belongs to the producer, not to a transaction: messages buffered but not flushed in a transaction that aborts stay in the buffer and go out with a later flush. A flush that fails partway through its batch inside a transaction re-buffers, once the transaction ends, the messages it did not deliver: on commit those not dispatched before the failure, on abort the whole batch. A client reload purges the whole buffer, failed batches included, and emits `buffer.purged`: `reload_on_transaction_fatal_error` (default) reloads when a transaction fails on a librdkafka error, `reload_on_idempotent_fatal_error` on a fatal error of an idempotent producer.

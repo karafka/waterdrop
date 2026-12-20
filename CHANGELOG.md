@@ -2,8 +2,9 @@
 
 ## v2.11.0 (Unreleased)
 - **[Breaking]** Rename five error classes to the `Invalid<Noun>Error` form, no aliases: `ConfigurationInvalidError` -> `InvalidConfigurationError`, `VariantInvalidError` -> `InvalidVariantError`, `MessageInvalidError` -> `InvalidMessageError`, `TransactionalOffsetInvalidError` -> `InvalidTransactionalOffsetError`, `StatusInvalidError` -> `InvalidStatusError`. Rescue the new names.
-- [Fix] Close a `:thread` polling producer fully when `#close` is called from one of its callbacks (e.g. a `message.acknowledged` or `error.occurred` listener), by handing the close over to another thread as the `:fd` mode does. It used to raise `ThreadError` and leave the producer stuck in `:closing`, and with `karafka-rdkafka` `0.32.4` or older the rdkafka client was never destroyed and the process could crash at exit.
 - [Change] Contract error messages for boolean checks now report `must be true or false` and the kafka symbol-key and message headers checks now say `must be` instead of `need to be`. Specs that match the exact error text may need updating.
+- [Fix] Close a `:thread` polling producer fully when `#close` is called from one of its callbacks (e.g. a `message.acknowledged` or `error.occurred` listener), by handing the close over to another thread as the `:fd` mode does. It used to raise `ThreadError` and leave the producer stuck in `:closing`, and with `karafka-rdkafka` `0.32.4` or older the rdkafka client was never destroyed and the process could crash at exit.
+- [Fix] Stop a flush that fails partway through its batch inside a transaction that then commits from sending the messages dispatched before the failure again with the next flush. `error.occurred` of such a `flush_sync` lists them in `dispatched`.
 
 ## v2.10.13 (2026-12-15)
 - [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.
