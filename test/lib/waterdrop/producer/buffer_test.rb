@@ -515,6 +515,7 @@ describe WaterDrop::Producer::Buffer do
       release = Queue.new
       dispatched = []
       other = nil
+      other_opened = nil
 
       # Runs after the flushing thread's own transaction has ended, but before it re-buffers
       @producer.monitor.subscribe("error.occurred") do |event|
@@ -525,18 +526,21 @@ describe WaterDrop::Producer::Buffer do
         other = Thread.new do
           @producer.transaction do
             opened << true
-            release.pop
+            release.pop(timeout: 10)
           end
         end
-        opened.pop
+        other_opened = opened.pop(timeout: 10)
       end
 
-      assert_raises(WaterDrop::Errors::ProduceManyError) { @producer.flush_sync }
-      buffered = @producer.messages
+      begin
+        assert_raises(WaterDrop::Errors::ProduceManyError) { @producer.flush_sync }
+        buffered = @producer.messages
+      ensure
+        release << true
+        other&.join(10)
+      end
 
-      release << true
-      other.join(10)
-
+      assert(other_opened)
       assert_equal([@first, @bad, @last], buffered)
       assert_equal([[]], dispatched)
       assert_equal([@first, @bad, @last], @producer.messages)
