@@ -454,6 +454,13 @@ describe_current do
     end
 
     context "when using async producer and waiting" do
+      before do
+        # With the factory's 5 ms linger, a stalled runner can deliver the message before the
+        # abort, so it is never purged. A long linger keeps it queued until the abort purges it.
+        @producer.close
+        @producer = build(:transactional_producer, queue_buffering_max_ms: 10_000)
+      end
+
       it "expect to wait on the initial delivery per message" do
         handler = nil
 
