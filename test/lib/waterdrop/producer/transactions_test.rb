@@ -517,7 +517,7 @@ describe_current do
       # It is in the log (an aborted transaction still writes, it just marks the batch aborted)
       assert_equal(
         %w[aborted],
-        consume_payloads(@topic_name, isolation_level: "read_uncommitted")
+        consume_payloads(@topic_name, isolation_level: "read_uncommitted", expect: 1)
       )
 
       # ...but the rollback means no transactional consumer will ever see it. This is the whole
