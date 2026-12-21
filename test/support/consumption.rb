@@ -20,11 +20,10 @@ module Consumption
   # partitions still had messages). Draining on an idle streak instead is correct for any partition
   # count.
   #
-  # An idle streak alone cannot prove the topic is drained when we know data is on its way: under
-  # load the first fetch after the assignment can take longer than the whole idle window, and we
-  # would return an empty read for a topic that is not empty. So the idle streak only ends the read
-  # once `expect` payloads have arrived; the deadline still caps the wait, so a wrong expectation
-  # fails the test at the timeout instead of hanging it.
+  # An empty streak cannot tell "nothing left" from "not there yet", so on its own it cannot prove
+  # the topic is drained when we know data is on its way. The idle streak therefore only ends the
+  # read once `expect` payloads have arrived; the deadline still caps the wait, so a wrong
+  # expectation fails the test at the timeout instead of hanging it.
   #
   # @param topic [String] topic to read from
   # @param isolation_level [String] `read_committed` or `read_uncommitted`

@@ -514,6 +514,10 @@ describe_current do
         raise(WaterDrop::AbortTransaction)
       end
 
+      # The abort waited for the delivery, so the message is really in the log. If it had been
+      # purged, the reads below would come back empty for the wrong reason.
+      assert_empty(@purges)
+
       # It is in the log (an aborted transaction still writes, it just marks the batch aborted)
       assert_equal(
         %w[aborted],
