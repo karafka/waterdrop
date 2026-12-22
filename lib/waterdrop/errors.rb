@@ -41,6 +41,9 @@ module WaterDrop
     # Raised when we want to send a message that is invalid (impossible topic, etc)
     InvalidMessageError = Class.new(BaseError)
 
+    # @deprecated Use {InvalidMessageError} instead. Kept because Karafka 2.6.1 Pro uses it.
+    MessageInvalidError = InvalidMessageError
+
     # Raised when we want to commit transactional offset and the input is invalid
     InvalidTransactionalOffsetError = Class.new(BaseError)
 
