@@ -81,15 +81,19 @@ describe_current do
     before do
       @producer.produce_sync(topic: @topic, payload: rand.to_s)
 
-      # The zero queue size and zero broker latencies the example asserts only appear once the
-      # message is delivered and the producer is idle. A topic that is slow to appear keeps
-      # produce_sync blocked with the message queued, so the first snapshots report a non-zero
-      # queue size and live latencies; wait for an idle snapshot rather than a fixed count.
+      # The example asserts a zero queue size and zero broker latencies. A single zero can
+      # appear before delivery (a zero network latency before the first response), so wait until
+      # the latest snapshot reports the queue size and both latency families zero together: that
+      # idle interval after delivery is what the assertions need, not a fixed count of snapshots.
       wait_until(timeout: 10) do
-        calls = @dummy_client.buffer[:count]["waterdrop.calls"]
-        calls.size >= 5 &&
-          @dummy_client.buffer[:histogram]["waterdrop.queue.size"].include?([0, { tags: [] }]) &&
-          @dummy_client.buffer[:gauge]["waterdrop.network.latency.p99"].any? { |value, _| value == 0 }
+        gauges = @dummy_client.buffer[:gauge]
+
+        @dummy_client.buffer[:count]["waterdrop.calls"].size >= 5 &&
+          [
+            @dummy_client.buffer[:histogram]["waterdrop.queue.size"],
+            gauges["waterdrop.queue.latency.p99"],
+            gauges["waterdrop.network.latency.p99"]
+          ].all? { |values| values.last&.first == 0 }
       end
 
       @counts = @dummy_client.buffer[:count]
