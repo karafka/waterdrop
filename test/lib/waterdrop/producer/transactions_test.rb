@@ -331,21 +331,30 @@ describe_current do
       end
     end
 
-    it "expect to cancel the dispatch of the message" do
-      handler = nil
-
-      begin
-        @producer.transaction do
-          handler = @producer.produce_async(topic: @topic_name, payload: "na")
-
-          raise @critical_error
-        end
-      rescue @critical_error
-        nil
+    context "when the message is still queued at the abort" do
+      before do
+        # With the factory's 5 ms linger, a stalled runner can deliver the message before the
+        # abort, so it is never purged. A long linger keeps it queued until the abort purges it.
+        @producer.close
+        @producer = build(:transactional_producer, queue_buffering_max_ms: 10_000)
       end
 
-      error = assert_raises(Rdkafka::RdkafkaError) { handler.wait }
-      assert_match(/Purged in queue/, error.message)
+      it "expect to cancel the dispatch of the message" do
+        handler = nil
+
+        begin
+          @producer.transaction do
+            handler = @producer.produce_async(topic: @topic_name, payload: "na")
+
+            raise @critical_error
+          end
+        rescue @critical_error
+          nil
+        end
+
+        error = assert_raises(Rdkafka::RdkafkaError) { handler.wait }
+        assert_match(/Purged in queue/, error.message)
+      end
     end
 
     # The rest is expected to behave the same way as StandardError so not duplicating
@@ -360,17 +369,26 @@ describe_current do
       end
     end
 
-    it "expect to cancel the dispatch of the message" do
-      handler = nil
-
-      @producer.transaction do
-        handler = @producer.produce_async(topic: @topic_name, payload: "na")
-
-        raise WaterDrop::AbortTransaction
+    context "when the message is still queued at the abort" do
+      before do
+        # With the factory's 5 ms linger, a stalled runner can deliver the message before the
+        # abort, so it is never purged. A long linger keeps it queued until the abort purges it.
+        @producer.close
+        @producer = build(:transactional_producer, queue_buffering_max_ms: 10_000)
       end
 
-      error = assert_raises(Rdkafka::RdkafkaError) { handler.wait }
-      assert_match(/Purged in queue/, error.message)
+      it "expect to cancel the dispatch of the message" do
+        handler = nil
+
+        @producer.transaction do
+          handler = @producer.produce_async(topic: @topic_name, payload: "na")
+
+          raise WaterDrop::AbortTransaction
+        end
+
+        error = assert_raises(Rdkafka::RdkafkaError) { handler.wait }
+        assert_match(/Purged in queue/, error.message)
+      end
     end
 
     context "when we have error instrumentation" do
@@ -436,6 +454,13 @@ describe_current do
     end
 
     context "when using async producer and waiting" do
+      before do
+        # With the factory's 5 ms linger, a stalled runner can deliver the message before the
+        # abort, so it is never purged. A long linger keeps it queued until the abort purges it.
+        @producer.close
+        @producer = build(:transactional_producer, queue_buffering_max_ms: 10_000)
+      end
+
       it "expect to wait on the initial delivery per message" do
         handler = nil
 
@@ -963,18 +988,27 @@ describe_current do
       assert_equal(@producer.id, error.message)
     end
 
-    it "expect to cancel dispatches" do
-      handler = nil
+    context "when the message is still queued at the break" do
+      before do
+        # With the factory's 5 ms linger, a stalled runner can deliver the message before the
+        # abort, so it is never purged. A long linger keeps it queued until the abort purges it.
+        @producer.close
+        @producer = build(:transactional_producer, queue_buffering_max_ms: 10_000)
+      end
 
-      begin
-        @producer.transaction do
-          handler = @producer.produce_async(topic: @topic_name, payload: "na")
+      it "expect to cancel dispatches" do
+        handler = nil
 
-          break
+        begin
+          @producer.transaction do
+            handler = @producer.produce_async(topic: @topic_name, payload: "na")
+
+            break
+          end
+        rescue WaterDrop::Errors::EarlyTransactionExitNotAllowedError
+          error = assert_raises(Rdkafka::RdkafkaError) { handler.wait }
+          assert_match(/Purged in queue/, error.message)
         end
-      rescue WaterDrop::Errors::EarlyTransactionExitNotAllowedError
-        error = assert_raises(Rdkafka::RdkafkaError) { handler.wait }
-        assert_match(/Purged in queue/, error.message)
       end
     end
 

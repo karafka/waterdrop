@@ -77,6 +77,13 @@ module WaterDrop
     # underlying client is lazily initialized).
     StatisticsNotEnabledError = Class.new(BaseError)
 
+    # Raised when a flow receives a value it does not support, for example a metric scope
+    # the Datadog metrics listener does not handle
+    UnsupportedCaseError = Class.new(BaseError)
+
+    # Raised when a global connection pool method runs before `.setup` configured a global pool
+    ConnectionPoolNotConfiguredError = Class.new(BaseError)
+
     # Raised when during messages producing something bad happened inline
     class ProduceManyError < ProduceError
       attr_reader :dispatched
