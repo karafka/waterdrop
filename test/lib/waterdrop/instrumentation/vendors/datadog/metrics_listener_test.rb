@@ -244,10 +244,16 @@ describe_current do
     before do
       @metric = described_class::RdKafkaMetric.new(:count, :na, "na")
       @statistics = {}
+      @listener.setup do |config|
+        config.rd_kafka_metrics = [@metric]
+      end
     end
 
     it do
-      assert_raises(ArgumentError) { @listener.send(:report_metric, @metric, @statistics) }
+      error = assert_raises(WaterDrop::Errors::UnsupportedCaseError) do
+        @listener.on_statistics_emitted(statistics: @statistics)
+      end
+      assert_equal("na", error.message)
     end
   end
 

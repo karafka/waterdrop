@@ -56,7 +56,7 @@ module WaterDrop
       #
       # @return [Integer] Result code from rd_kafka_test_fatal_error (0 on success)
       #
-      # @raise [RuntimeError] If the underlying rdkafka client doesn't support testing
+      # @raise [LoadError] If the underlying rdkafka client doesn't support testing
       #
       # @example Trigger producer fencing error
       #   producer.trigger_test_fatal_error(47, "Test producer fencing scenario")
