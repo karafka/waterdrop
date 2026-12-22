@@ -81,13 +81,15 @@ describe_current do
     before do
       @producer.produce_sync(topic: @topic, payload: rand.to_s)
 
-      # The zero calls delta only appears in a statistics interval with no broker traffic. A
-      # produce whose traffic spans several intervals can fill the first five snapshots with
-      # non-zero deltas, so wait for the zero delta itself: a fixed snapshot count can return
-      # before an idle interval arrives.
+      # The zero queue size and zero broker latencies the example asserts only appear once the
+      # message is delivered and the producer is idle. A topic that is slow to appear keeps
+      # produce_sync blocked with the message queued, so the first snapshots report a non-zero
+      # queue size and live latencies; wait for an idle snapshot rather than a fixed count.
       wait_until(timeout: 10) do
         calls = @dummy_client.buffer[:count]["waterdrop.calls"]
-        calls.size >= 5 && calls.include?([0, { tags: [] }])
+        calls.size >= 5 &&
+          @dummy_client.buffer[:histogram]["waterdrop.queue.size"].include?([0, { tags: [] }]) &&
+          @dummy_client.buffer[:gauge]["waterdrop.network.latency.p99"].any? { |value, _| value == 0 }
       end
 
       @counts = @dummy_client.buffer[:count]
