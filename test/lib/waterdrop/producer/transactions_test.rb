@@ -530,6 +530,38 @@ describe_current do
     end
   end
 
+  # The `expect:` contract of the `consume_payloads` helper: `test/support` holds support code only,
+  # so the helper's contract is pinned down here, next to the rolled-back read that relies on it.
+  context "when we read back with consume_payloads and an expected payload count" do
+    it "expect a read that never reaches `expect` to run to the timeout and return what arrived" do
+      topic = generate_topic
+      create_topic(topic)
+      producer = build(:producer)
+      producer.produce_sync(topic: topic, payload: "one")
+
+      start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      payloads = consume_payloads(topic, isolation_level: "read_committed", expect: 2, timeout: 10)
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
+
+      assert_equal(["one"], payloads)
+      # The loop can only leave on the deadline: `expect` is never reached, so a correct read always
+      # runs the full 10 s. A read that ended on the idle streak instead would return after about
+      # one idle window and hide data still on its way.
+      assert_operator(elapsed, :>, 9)
+    end
+
+    it "expect a read to return once the expected number of payloads has arrived" do
+      topic = generate_topic
+      create_topic(topic)
+      producer = build(:producer)
+      producer.produce_sync(topic: topic, payload: "one")
+
+      payloads = consume_payloads(topic, isolation_level: "read_committed", expect: 1)
+
+      assert_equal(["one"], payloads)
+    end
+  end
+
   context "when we try to create a producer with already used transactional_id" do
     before do
       @producer1 = build(:transactional_producer, transactional_id: @transactional_id)
