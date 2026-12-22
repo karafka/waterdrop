@@ -81,8 +81,14 @@ describe_current do
     before do
       @producer.produce_sync(topic: @topic, payload: rand.to_s)
 
-      # The assertions below check that values vary across emissions, so wait for several snapshots
-      wait_until(timeout: 10) { @dummy_client.buffer[:count]["waterdrop.calls"].size >= 5 }
+      # The zero calls delta only appears in a statistics interval with no broker traffic. A
+      # produce whose traffic spans several intervals can fill the first five snapshots with
+      # non-zero deltas, so wait for the zero delta itself: a fixed snapshot count can return
+      # before an idle interval arrives.
+      wait_until(timeout: 10) do
+        calls = @dummy_client.buffer[:count]["waterdrop.calls"]
+        calls.size >= 5 && calls.include?([0, { tags: [] }])
+      end
 
       @counts = @dummy_client.buffer[:count]
       @histograms = @dummy_client.buffer[:histogram]
