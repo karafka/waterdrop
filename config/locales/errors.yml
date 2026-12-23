@@ -9,7 +9,7 @@ en:
       monitor_format: must be present
       client_class_format: must be present
       max_payload_size_format: must be an integer that is greater than or equal to 1
-      max_wait_timeout_format: must be an integer that is greater than or equal to 0
+      max_wait_timeout_format: must be a numeric that is greater than or equal to 0
       kafka_format: must be a hash with symbol based keys
       kafka_key_must_be_a_symbol: must be set with a symbol key
       kafka.bootstrap.servers_format: must be a non-empty string
@@ -45,7 +45,7 @@ en:
     variant:
       missing: must be present
       default_format: must be true or false
-      max_wait_timeout_format: must be an integer that is greater than or equal to 0
+      max_wait_timeout_format: must be a numeric that is greater than or equal to 0
       topic_config_format: must be a hash
       kafka_key_must_be_a_symbol: must be set with a symbol key
       kafka_key_not_per_topic: must not be set on a per topic basis

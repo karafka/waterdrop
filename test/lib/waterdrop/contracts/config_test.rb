@@ -374,7 +374,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { assert_equal({ max_wait_timeout: "must be an integer that is greater than or equal to 0" }, @contract_errors) }
+    it { assert_equal({ max_wait_timeout: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
   end
 
   describe "when max_wait_timeout is a negative float" do
