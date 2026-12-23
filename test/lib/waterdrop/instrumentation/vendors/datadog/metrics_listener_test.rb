@@ -81,8 +81,20 @@ describe_current do
     before do
       @producer.produce_sync(topic: @topic, payload: rand.to_s)
 
-      # The assertions below check that values vary across emissions, so wait for several snapshots
-      wait_until(timeout: 10) { @dummy_client.buffer[:count]["waterdrop.calls"].size >= 5 }
+      # The example asserts a zero queue size and zero broker latencies. A single zero can
+      # appear before delivery (a zero network latency before the first response), so wait until
+      # the latest snapshot reports the queue size and both latency families zero together: that
+      # idle interval after delivery is what the assertions need, not a fixed count of snapshots.
+      wait_until(timeout: 10) do
+        gauges = @dummy_client.buffer[:gauge]
+
+        @dummy_client.buffer[:count]["waterdrop.calls"].size >= 5 &&
+          [
+            @dummy_client.buffer[:histogram]["waterdrop.queue.size"],
+            gauges["waterdrop.queue.latency.p99"],
+            gauges["waterdrop.network.latency.p99"]
+          ].all? { |values| values.last&.first == 0 }
+      end
 
       @counts = @dummy_client.buffer[:count]
       @histograms = @dummy_client.buffer[:histogram]
