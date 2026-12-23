@@ -214,7 +214,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { assert_equal({ "kafka.not_a_symbol": "All keys under the kafka settings scope must be symbols" }, @contract_errors) }
+      it { assert_equal({ "kafka.not_a_symbol": "must be set with a symbol key" }, @contract_errors) }
     end
   end
 
@@ -237,7 +237,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:max_payload_size] }
+    it { assert_equal({ max_payload_size: "must be an integer that is greater than or equal to 1" }, @contract_errors) }
   end
 
   describe "when max_payload_size is a negative float" do
@@ -300,7 +300,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:max_attempts_on_transaction_command] }
+    it { assert_equal({ max_attempts_on_transaction_command: "must be an integer that is greater than or equal to 1" }, @contract_errors) }
   end
 
   describe "when max_attempts_on_transaction_command is a negative float" do
@@ -374,7 +374,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:max_wait_timeout] }
+    it { assert_equal({ max_wait_timeout: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
   end
 
   describe "when max_wait_timeout is a negative float" do
@@ -481,7 +481,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:wait_backoff_on_queue_full] }
+    it { assert_equal({ wait_backoff_on_queue_full: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
   end
 
   describe "when wait_backoff_on_transaction_command is not a numeric" do
@@ -503,7 +503,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:wait_backoff_on_transaction_command] }
+    it { assert_equal({ wait_backoff_on_transaction_command: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
   end
 
   describe "when wait_timeout_on_queue_full is not a numeric" do
@@ -525,7 +525,51 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:wait_timeout_on_queue_full] }
+    it { assert_equal({ wait_timeout_on_queue_full: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
+  end
+
+  describe "when wait_backoff_on_idempotent_fatal_error is less than 0" do
+    before {
+      @config[:wait_backoff_on_idempotent_fatal_error] = -1
+      @contract_result = described_class.new.call(@config)
+      @contract_errors = @contract_result.errors.to_h
+    }
+
+    it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ wait_backoff_on_idempotent_fatal_error: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
+  end
+
+  describe "when max_attempts_on_idempotent_fatal_error is less than 1" do
+    before {
+      @config[:max_attempts_on_idempotent_fatal_error] = 0
+      @contract_result = described_class.new.call(@config)
+      @contract_errors = @contract_result.errors.to_h
+    }
+
+    it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ max_attempts_on_idempotent_fatal_error: "must be an integer that is greater than or equal to 1" }, @contract_errors) }
+  end
+
+  describe "when wait_backoff_on_transaction_fatal_error is less than 0" do
+    before {
+      @config[:wait_backoff_on_transaction_fatal_error] = -1
+      @contract_result = described_class.new.call(@config)
+      @contract_errors = @contract_result.errors.to_h
+    }
+
+    it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ wait_backoff_on_transaction_fatal_error: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
+  end
+
+  describe "when max_attempts_on_transaction_fatal_error is less than 1" do
+    before {
+      @config[:max_attempts_on_transaction_fatal_error] = 0
+      @contract_result = described_class.new.call(@config)
+      @contract_errors = @contract_result.errors.to_h
+    }
+
+    it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ max_attempts_on_transaction_fatal_error: "must be an integer that is greater than or equal to 1" }, @contract_errors) }
   end
 
   describe "when oauth token_provider_listener does not respond to on_oauthbearer_token_refresh" do
@@ -605,7 +649,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:idle_disconnect_timeout] }
+    it { assert_equal({ idle_disconnect_timeout: "must be 0 or an integer that is greater than or equal to 30 000 (30 seconds)" }, @contract_errors) }
   end
 
   describe "when idle_disconnect_timeout is zero (disabled)" do
@@ -784,7 +828,7 @@ describe_current do
     end
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:"polling.poller"] }
+    it { assert_equal({ "polling.poller": "must be nil unless polling.mode is :fd" }, @contract_errors) }
   end
 
   describe "when polling.poller is not a Poller instance" do
@@ -829,7 +873,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:"polling.fd.max_time"] }
+    it { assert_equal({ "polling.fd.max_time": "must be an integer that is greater than or equal to 1" }, @contract_errors) }
   end
 
   describe "when polling.fd.max_time is negative" do
@@ -851,6 +895,17 @@ describe_current do
     }
 
     it { assert_predicate @contract_result, :success? }
+  end
+
+  describe "when polling.fd.periodic_poll_interval is zero" do
+    before {
+      @config[:polling][:fd][:periodic_poll_interval] = 0
+      @contract_result = described_class.new.call(@config)
+      @contract_errors = @contract_result.errors.to_h
+    }
+
+    it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ "polling.fd.periodic_poll_interval": "must be an integer that is greater than or equal to 1" }, @contract_errors) }
   end
 
   describe "when partition_count_cache_ttl_ms is missing" do
@@ -892,7 +947,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
-    it { refute_empty @contract_errors[:partition_count_cache_ttl_ms] }
+    it { assert_equal({ partition_count_cache_ttl_ms: "must be nil or an integer that is greater than or equal to 1" }, @contract_errors) }
   end
 
   describe "when partition_count_cache_ttl_ms is negative" do

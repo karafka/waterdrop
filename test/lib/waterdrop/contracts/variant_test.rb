@@ -69,6 +69,17 @@ describe_current do
     it { refute_empty @contract_errors[:max_wait_timeout] }
   end
 
+  describe "when max_wait_timeout is less than 0" do
+    before {
+      @variant[:max_wait_timeout] = -1
+      @contract_result = described_class.new.call(@variant)
+      @contract_errors = @contract_result.errors.to_h
+    }
+
+    it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ max_wait_timeout: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
+  end
+
   describe "when topic_config is nil" do
     before {
       @variant[:topic_config] = nil
@@ -100,7 +111,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { assert_equal({ "kafka.invalid_key": "All keys under the kafka settings scope must be symbols" }, @contract_errors) }
+      it { assert_equal({ "kafka.invalid_key": "must be set with a symbol key" }, @contract_errors) }
     end
   end
 
@@ -112,6 +123,7 @@ describe_current do
     }
 
     it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ "kafka.batch.size": "must not be set on a per topic basis" }, @contract_errors) }
   end
 
   describe "when producer is transactional and we try to redefine acks" do
@@ -123,6 +135,7 @@ describe_current do
     end
 
     it { refute_predicate @contract_result, :success? }
+    it { assert_equal("must not be redefined for a transactional or idempotent producer", @contract_errors[:"kafka.acks"]) }
   end
 
   describe "when producer is transactional and we try to redefine request.required.acks" do
@@ -134,6 +147,7 @@ describe_current do
     end
 
     it { refute_predicate @contract_result, :success? }
+    it { assert_equal("must not be redefined for a transactional or idempotent producer", @contract_errors[:"kafka.request.required.acks"]) }
   end
 
   describe "when producer is idempotent and we try to redefine acks" do
@@ -145,6 +159,7 @@ describe_current do
     end
 
     it { refute_predicate @contract_result, :success? }
+    it { assert_equal("must not be redefined for a transactional or idempotent producer", @contract_errors[:"kafka.acks"]) }
   end
 
   describe "when producer is idempotent and we try to redefine request.required.acks" do
@@ -156,5 +171,6 @@ describe_current do
     end
 
     it { refute_predicate @contract_result, :success? }
+    it { assert_equal("must not be redefined for a transactional or idempotent producer", @contract_errors[:"kafka.request.required.acks"]) }
   end
 end

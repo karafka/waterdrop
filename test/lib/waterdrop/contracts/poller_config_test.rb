@@ -53,6 +53,7 @@ describe_current do
         config = @valid_config.merge(poll_timeout: 0)
 
         refute_predicate @contract.call(config), :success?
+        assert_equal({ poll_timeout: "must be an integer that is greater than or equal to 1" }, @contract.call(config).errors)
       end
 
       it "fails when negative" do
@@ -73,6 +74,7 @@ describe_current do
         config = @valid_config.merge(backoff_min: 0)
 
         refute_predicate @contract.call(config), :success?
+        assert_equal({ backoff_min: "must be an integer that is greater than or equal to 1" }, @contract.call(config).errors)
       end
 
       it "fails when negative" do
@@ -87,12 +89,14 @@ describe_current do
         config = @valid_config.merge(backoff_max: 0)
 
         refute_predicate @contract.call(config), :success?
+        assert_equal({ backoff_max: "must be an integer that is greater than or equal to 1" }, @contract.call(config).errors)
       end
 
       it "fails when less than backoff_min" do
         config = @valid_config.merge(backoff_min: 1000, backoff_max: 100)
 
         refute_predicate @contract.call(config), :success?
+        assert_equal({ backoff_max: "must be greater than or equal to backoff_min" }, @contract.call(config).errors)
       end
 
       it "succeeds when equal to backoff_min" do

@@ -41,6 +41,9 @@ module WaterDrop
     # Raised when we want to send a message that is invalid (impossible topic, etc)
     InvalidMessageError = Class.new(BaseError)
 
+    # @deprecated Use {InvalidMessageError} instead. Kept because Karafka 2.6.1 Pro uses it.
+    MessageInvalidError = InvalidMessageError
+
     # Raised when we want to commit transactional offset and the input is invalid
     InvalidTransactionalOffsetError = Class.new(BaseError)
 
@@ -76,6 +79,13 @@ module WaterDrop
     # receive nothing. To fix: subscribe the listener BEFORE first producer use (i.e. before the
     # underlying client is lazily initialized).
     StatisticsNotEnabledError = Class.new(BaseError)
+
+    # Raised when a flow receives a value it does not support, for example a metric scope
+    # the Datadog metrics listener does not handle
+    UnsupportedCaseError = Class.new(BaseError)
+
+    # Raised when a global connection pool method runs before `.setup` configured a global pool
+    ConnectionPoolNotConfiguredError = Class.new(BaseError)
 
     # Raised when during messages producing something bad happened inline
     class ProduceManyError < ProduceError
