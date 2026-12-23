@@ -58,6 +58,12 @@ describe_current do
     it { assert_operator(@error, :<, described_class::BaseError) }
   end
 
+  describe "MessageInvalidError" do
+    before { @error = described_class::MessageInvalidError }
+
+    it { assert_same(described_class::InvalidMessageError, @error) }
+  end
+
   describe "InvalidStatusError" do
     before { @error = described_class::InvalidStatusError }
 
