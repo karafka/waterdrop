@@ -431,7 +431,7 @@ describe WaterDrop::Producer::Buffer do
     end
 
     def committed_payloads
-      consume_payloads(@topic, isolation_level: "read_committed").sort
+      consume_payloads(@topic, isolation_level: "read_committed", expect: 3).sort
     end
 
     %i[flush_sync flush_async].each do |flush|
