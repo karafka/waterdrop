@@ -75,7 +75,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { refute_empty @errors[:topic] }
+      it { assert_equal({ topic: "must match the allowed topic format" }, @errors) }
     end
 
     describe "when topic is not present in options" do
@@ -143,7 +143,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { refute_empty @errors[:payload] }
+      it { assert_equal({ payload: "must not be larger than the `max_payload_size` config value" }, @errors) }
     end
   end
 
@@ -267,7 +267,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { refute_empty @errors[:partition] }
+      it { assert_equal({ partition: "must be an integer greater than or equal to -1" }, @errors) }
     end
   end
 
@@ -427,7 +427,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { assert_equal({ headers: "all headers keys must be of type String" }, @errors) }
+      it { assert_equal({ headers: "must have only strings as keys" }, @errors) }
     end
 
     describe "when headers value is not a string or array of strings" do
@@ -438,7 +438,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { assert_equal({ headers: "all headers values must be strings or arrays of strings" }, @errors) }
+      it { assert_equal({ headers: "must have only strings or arrays of strings as values" }, @errors) }
     end
 
     describe "when headers value is an array with non-string elements" do
@@ -449,7 +449,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { assert_equal({ headers: "all headers values must be strings or arrays of strings" }, @errors) }
+      it { assert_equal({ headers: "must have only strings or arrays of strings as values" }, @errors) }
     end
 
     describe "when headers value is a valid string" do

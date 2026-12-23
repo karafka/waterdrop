@@ -106,7 +106,7 @@ describe_current do
       }
 
       it { refute_predicate @contract_result, :success? }
-      it { refute_empty @errors[:partition] }
+      it { assert_equal({ partition: "must be an integer greater than or equal to 0" }, @errors) }
     end
 
     describe "when partition is not present in options" do
