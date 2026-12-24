@@ -161,6 +161,35 @@ class Scenario
   end
 end
 
+# Installs the scenario gems once per run, before the first scenario.
+# Scenario Gemfiles have no lockfile and bundle exec resolves against
+# installed gems first, so a scenario could run on older installed versions
+# or fail on ones below the gemspec floor. The union of the selected
+# scenarios' gems covers also the ones a single scenario adds on its own.
+def install_scenario_gems(specs)
+  extra_gems = specs
+    .map { |spec| File.join(File.dirname(spec), "Gemfile") }
+    .uniq
+    .flat_map { |file| File.exist?(file) ? File.readlines(file).grep(/^gem /) : [] }
+    .uniq
+    .reject { |line| line.include?('"waterdrop"') }
+    .map(&:chomp)
+
+  gemfile = %(source "https://rubygems.org"\ngem "waterdrop", path: "#{ROOT_PATH}"\n)
+  gemfile << "#{extra_gems.join("\n")}\n" unless extra_gems.empty?
+
+  install_dir = Dir.mktmpdir
+  File.write(File.join(install_dir, "Gemfile"), gemfile)
+
+  puts "Installing scenario gems"
+  unless system("cd #{install_dir} && bundle install")
+    puts "Installing the scenario gems failed"
+    exit 1
+  end
+ensure
+  FileUtils.remove_entry(install_dir) if install_dir
+end
+
 # Load all the specs
 specs = Dir[ROOT_PATH.join("test/integrations/**/*_spec.rb")]
 
@@ -196,6 +225,8 @@ scenarios = specs
 raise ArgumentError, "No integration specs with filters: #{ARGV.join(", ")}" if scenarios.empty?
 
 puts "Running #{scenarios.size} scenarios"
+
+install_scenario_gems(specs)
 
 finished_scenarios = []
 
