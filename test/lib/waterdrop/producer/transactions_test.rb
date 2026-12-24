@@ -550,8 +550,16 @@ describe_current do
       )
 
       # ...but the rollback means no transactional consumer will ever see it. This is the whole
-      # reason the delivery above is an acceptable price for dodging the fatal.
-      assert_empty(consume_payloads(@topic_name, isolation_level: "read_committed"))
+      # reason the delivery above is an acceptable price for dodging the fatal. The committed
+      # control makes the read self-proving: without a payload that must arrive, an empty read
+      # would pass even if the rollback broke. It sits after the aborted batch on the same
+      # partition, so a leaked message is always read before or with it.
+      build(:producer).produce_sync(topic: @topic_name, payload: "committed")
+
+      assert_equal(
+        %w[committed],
+        consume_payloads(@topic_name, isolation_level: "read_committed", expect: 1)
+      )
     end
   end
 
