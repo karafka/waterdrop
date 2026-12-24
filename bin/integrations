@@ -148,8 +148,6 @@ class Scenario
 
     <<~CMD
       cd #{temp_dir} &&
-      WATERDROP_GEM_DIR=#{ROOT_PATH} \
-      bundle install &&
       BUNDLE_AUTO_INSTALL=true \
       WATERDROP_GEM_DIR=#{ROOT_PATH} \
       SPEC_FILE_PATH=#{spec_file_path} \
