@@ -161,33 +161,26 @@ class Scenario
   end
 end
 
-# Installs the scenario gems once per run, before the first scenario.
-# Scenario Gemfiles have no lockfile and bundle exec resolves against
-# installed gems first, so a scenario could run on older installed versions
-# or fail on ones below the gemspec floor. The union of the selected
-# scenarios' gems covers also the ones a single scenario adds on its own.
+# Installs the scenario gems before the first scenario, once per distinct
+# Gemfile text among the selected scenarios. Scenario Gemfiles have no
+# lockfile and bundle exec resolves against installed gems first, so a
+# scenario could run on older installed versions or fail on ones below the
+# gemspec floor. Each Gemfile installs on its own: merging them would let a
+# version pin in one scenario change the versions the others resolve to.
+#
+# @param specs [Array<String>] paths of the selected spec files
 def install_scenario_gems(specs)
-  extra_gems = specs
-    .map { |spec| File.join(File.dirname(spec), "Gemfile") }
+  specs
+    .map { |spec| File.read(File.join(File.dirname(spec), "Gemfile")) }
     .uniq
-    .flat_map { |file| File.exist?(file) ? File.readlines(file).grep(/^gem /) : [] }
-    .uniq
-    .reject { |line| line.include?('"waterdrop"') }
-    .map(&:chomp)
-
-  gemfile = %(source "https://rubygems.org"\ngem "waterdrop", path: "#{ROOT_PATH}"\n)
-  gemfile << "#{extra_gems.join("\n")}\n" unless extra_gems.empty?
-
-  install_dir = Dir.mktmpdir
-  File.write(File.join(install_dir, "Gemfile"), gemfile)
-
-  puts "Installing scenario gems"
-  unless system("cd #{install_dir} && bundle install")
-    puts "Installing the scenario gems failed"
-    exit 1
+    .each do |gemfile|
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "Gemfile"), gemfile)
+        next if system({ "WATERDROP_GEM_DIR" => ROOT_PATH.to_s }, "bundle", "install", chdir: dir)
+        puts "Installing the scenario gems failed"
+        exit 1
+      end
   end
-ensure
-  FileUtils.remove_entry(install_dir) if install_dir
 end
 
 # Load all the specs
