@@ -50,7 +50,14 @@ describe_current do
     describe "when message responds to #topic but not to #partition" do
       before do
         # Not a Struct: Struct includes Enumerable, which defines #partition
-        @input[:message] = Data.define(:topic).new(topic: @topic)
+        message = Class.new do
+          attr_reader :topic
+
+          def initialize(topic)
+            @topic = topic
+          end
+        end
+        @input[:message] = message.new(@topic)
         @contract_result = described_class.new.call(@input)
       end
 
