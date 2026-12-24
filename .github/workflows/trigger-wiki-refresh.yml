@@ -6,6 +6,9 @@ on:
   push:
     branches: [master]
 
+# The job dispatches with its own token and needs nothing from GITHUB_TOKEN.
+permissions: {}
+
 jobs:
   trigger-wiki-refresh:
     runs-on: ubuntu-latest
