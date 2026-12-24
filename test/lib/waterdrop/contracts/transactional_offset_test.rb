@@ -46,6 +46,23 @@ describe_current do
         )
       end
     end
+
+    describe "when message responds to #topic but not to #partition" do
+      before do
+        # Not a Struct: Struct includes Enumerable, which defines #partition
+        @input[:message] = Data.define(:topic).new(topic: @topic)
+        @contract_result = described_class.new.call(@input)
+      end
+
+      it { refute_predicate @contract_result, :success? }
+
+      it "expect to name only #topic and #partition" do
+        assert_equal(
+          { message: "must respond to #topic and #partition" },
+          @contract_result.errors.to_h
+        )
+      end
+    end
   end
 
   describe "when message responds to #topic and #partition but not to #offset" do
