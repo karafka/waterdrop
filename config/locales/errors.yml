@@ -24,6 +24,7 @@ en:
       reload_on_transaction_fatal_error_format: must be true or false
       wait_backoff_on_transaction_fatal_error_format: must be a numeric that is greater than or equal to 0
       max_attempts_on_transaction_fatal_error_format: must be an integer that is greater than or equal to 1
+      wait_timeout_on_transaction_abort_format: must be a numeric that is greater than or equal to 0
       non_reloadable_errors_format: must be an array of symbols
       oauth.token_provider_listener_format: 'must be false or respond to #on_oauthbearer_token_refresh'
       idle_disconnect_timeout_format: 'must be 0 or an integer that is greater than or equal to 30 000 (30 seconds)'
@@ -71,7 +72,7 @@ en:
 
     transactional_offset:
       consumer_format: 'must respond to #consumer_group_metadata_pointer method'
-      message_format: 'must respond to #topic, #partition and #offset'
+      message_format: 'must respond to #topic and #partition'
       missing: must be present
       offset_metadata_format: must be string or nil
 
