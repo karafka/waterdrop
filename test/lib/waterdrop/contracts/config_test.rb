@@ -572,6 +572,28 @@ describe_current do
     it { assert_equal({ max_attempts_on_transaction_fatal_error: "must be an integer that is greater than or equal to 1" }, @contract_errors) }
   end
 
+  describe "when wait_timeout_on_transaction_abort is not a numeric" do
+    before {
+      @config[:wait_timeout_on_transaction_abort] = "na"
+      @contract_result = described_class.new.call(@config)
+      @contract_errors = @contract_result.errors.to_h
+    }
+
+    it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ wait_timeout_on_transaction_abort: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
+  end
+
+  describe "when wait_timeout_on_transaction_abort is less than 0" do
+    before {
+      @config[:wait_timeout_on_transaction_abort] = -1
+      @contract_result = described_class.new.call(@config)
+      @contract_errors = @contract_result.errors.to_h
+    }
+
+    it { refute_predicate @contract_result, :success? }
+    it { assert_equal({ wait_timeout_on_transaction_abort: "must be a numeric that is greater than or equal to 0" }, @contract_errors) }
+  end
+
   describe "when oauth token_provider_listener does not respond to on_oauthbearer_token_refresh" do
     before {
       @config[:oauth][:token_provider_listener] = true

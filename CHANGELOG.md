@@ -6,6 +6,8 @@
 - [Change] Deprecate `WaterDrop::Errors::MessageInvalidError` and keep it as an alias of `InvalidMessageError`, because Karafka 2.6.1 Pro Scheduled Messages use the old name. Use `InvalidMessageError` instead.
 - [Change] Normalize the contract error messages: each one starts with `must`, minimum values use `greater than or equal to`, and boolean checks report `must be true or false`. Specs that match the exact error text may need updating.
 - [Fix] Close a `:thread` polling producer fully when `#close` is called from one of its callbacks (e.g. a `message.acknowledged` or `error.occurred` listener), by handing the close over to another thread as the `:fd` mode does. It used to raise `ThreadError` and leave the producer stuck in `:closing`, and with `karafka-rdkafka` `0.32.4` or older the rdkafka client was never destroyed and the process could crash at exit.
+- [Fix] An invalid `wait_timeout_on_transaction_abort` value now raises `InvalidConfigurationError` instead of `KeyError`.
+- [Fix] The error message for an invalid transactional offset commit message now names only `#topic` and `#partition`, the methods the contract checks.
 
 ## v2.10.13 (2026-12-15)
 - [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.

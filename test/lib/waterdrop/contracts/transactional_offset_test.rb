@@ -38,7 +38,47 @@ describe_current do
       end
 
       it { refute_predicate @contract_result, :success? }
+
+      it "expect to name only #topic and #partition" do
+        assert_equal(
+          { message: "must respond to #topic and #partition" },
+          @contract_result.errors.to_h
+        )
+      end
     end
+
+    describe "when message responds to #topic but not to #partition" do
+      before do
+        # Not a Struct: Struct includes Enumerable, which defines #partition
+        message = Class.new do
+          attr_reader :topic
+
+          def initialize(topic)
+            @topic = topic
+          end
+        end
+        @input[:message] = message.new(@topic)
+        @contract_result = described_class.new.call(@input)
+      end
+
+      it { refute_predicate @contract_result, :success? }
+
+      it "expect to name only #topic and #partition" do
+        assert_equal(
+          { message: "must respond to #topic and #partition" },
+          @contract_result.errors.to_h
+        )
+      end
+    end
+  end
+
+  describe "when message responds to #topic and #partition but not to #offset" do
+    before do
+      @input[:message] = Struct.new(:topic, :partition).new(@topic, @partition)
+      @contract_result = described_class.new.call(@input)
+    end
+
+    it { assert_predicate @contract_result, :success? }
   end
 
   describe "when offset_metadata is invalid" do
