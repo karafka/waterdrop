@@ -50,6 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install package dependencies
         run: "[ -e $APT_DEPS ] || sudo apt-get install -y --no-install-recommends $APT_DEPS"
@@ -77,6 +78,9 @@ jobs:
         run: sleep 15
 
       - name: Install latest bundler
+        # Latest bundler on purpose; the job runs tests only and holds no
+        # publishing credentials.
+        # zizmor: ignore[adhoc-packages]
         run: |
           gem install bundler --no-document
           gem update --system --no-document
@@ -130,6 +134,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Set up Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
@@ -149,6 +154,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Set up Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
@@ -164,6 +170,8 @@ jobs:
     needs: tests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -200,6 +208,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -225,6 +234,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -260,6 +270,9 @@ jobs:
           sleep 10
 
       - name: Install dependencies
+        # Latest bundler on purpose; the job runs tests only and holds no
+        # publishing credentials.
+        # zizmor: ignore[adhoc-packages]
         run: |
           gem install bundler --no-document
           bundle config set without 'tools benchmarks docs development'
@@ -293,6 +306,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -329,6 +343,9 @@ jobs:
           fi
 
       - name: Install dependencies
+        # Latest bundler on purpose; the job runs tests only and holds no
+        # publishing credentials.
+        # zizmor: ignore[adhoc-packages]
         run: |
           gem install bundler --no-document
           bundle config set without 'tools benchmarks docs development'
@@ -360,6 +377,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install Bash 4+
         run: |
@@ -431,6 +449,9 @@ jobs:
           done
 
       - name: Install latest bundler
+        # Latest bundler on purpose; the job runs tests only and holds no
+        # publishing credentials.
+        # zizmor: ignore[adhoc-packages]
         run: |
           gem install bundler --no-document
           gem update --system --no-document

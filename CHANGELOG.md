@@ -6,6 +6,8 @@
 - [Change] Deprecate `WaterDrop::Errors::MessageInvalidError` and keep it as an alias of `InvalidMessageError`, because Karafka 2.6.1 Pro Scheduled Messages use the old name. Use `InvalidMessageError` instead.
 - [Change] Normalize the contract error messages: each one starts with `must`, minimum values use `greater than or equal to`, and boolean checks report `must be true or false`. Specs that match the exact error text may need updating.
 - [Fix] Close a `:thread` polling producer fully when `#close` is called from one of its callbacks (e.g. a `message.acknowledged` or `error.occurred` listener), by handing the close over to another thread as the `:fd` mode does. It used to raise `ThreadError` and leave the producer stuck in `:closing`, and with `karafka-rdkafka` `0.32.4` or older the rdkafka client was never destroyed and the process could crash at exit.
+- [Fix] An invalid `wait_timeout_on_transaction_abort` value now raises `InvalidConfigurationError` instead of `KeyError`.
+- [Fix] The error message for an invalid transactional offset commit message now names only `#topic` and `#partition`, the methods the contract checks.
 - [Fix] Stop a flush that fails mid-batch inside a transaction that then commits from sending the messages dispatched before the failure again with the next flush. `error.occurred` of a `produce_many_sync` or `flush_sync` failing inside a `transaction` block lists them in `dispatched`.
 
 ## v2.10.13 (2026-12-15)

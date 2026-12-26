@@ -148,8 +148,6 @@ class Scenario
 
     <<~CMD
       cd #{temp_dir} &&
-      WATERDROP_GEM_DIR=#{ROOT_PATH} \
-      bundle install &&
       BUNDLE_AUTO_INSTALL=true \
       WATERDROP_GEM_DIR=#{ROOT_PATH} \
       SPEC_FILE_PATH=#{spec_file_path} \
@@ -160,6 +158,28 @@ class Scenario
   # @return [Float] current machine time
   def current_time
     Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+end
+
+# Installs the scenario gems before the first scenario, once per distinct
+# Gemfile text among the selected scenarios. Scenario Gemfiles have no
+# lockfile and bundle exec resolves against installed gems first, so a
+# scenario could run on older installed versions or fail on ones below the
+# gemspec floor. Each Gemfile installs on its own: merging them would let a
+# version pin in one scenario change the versions the others resolve to.
+#
+# @param specs [Array<String>] paths of the selected spec files
+def install_scenario_gems(specs)
+  specs
+    .map { |spec| File.read(File.join(File.dirname(spec), "Gemfile")) }
+    .uniq
+    .each do |gemfile|
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "Gemfile"), gemfile)
+        next if system({ "WATERDROP_GEM_DIR" => ROOT_PATH.to_s }, "bundle", "install", chdir: dir)
+        puts "Installing the scenario gems failed"
+        exit 1
+      end
   end
 end
 
@@ -198,6 +218,8 @@ scenarios = specs
 raise ArgumentError, "No integration specs with filters: #{ARGV.join(", ")}" if scenarios.empty?
 
 puts "Running #{scenarios.size} scenarios"
+
+install_scenario_gems(specs)
 
 finished_scenarios = []
 
