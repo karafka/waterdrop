@@ -88,11 +88,6 @@ if close_time - block_end >= 10
   exit(1)
 end
 
-# Give the callback a moment to publish anything it still wants to, so the checks below are
-# deterministic: without the guard, reporting to a client that is already gone publishes a
-# second error right after close returns (karafka-rdkafka >= 0.32.4) or hangs close (0.32.3)
-sleep(1)
-
 refresh_errors = errors.select { |error| error.first == "callbacks.oauthbearer_token_refresh.error" }
 
 unless refresh_errors.size == 1 && refresh_errors.first.last == "token endpoint down"
