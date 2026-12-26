@@ -2,7 +2,7 @@
 
 describe_current do
   before do
-    @bearer = OpenStruct.new(name: "test_bearer")
+    @bearer = OpenStruct.new(name: "test_bearer", closed?: false)
     @monitor = WaterDrop::Instrumentation::Monitor.new
     @callback = described_class.new(@bearer, @monitor)
     @rd_config = Rdkafka::Config.new
@@ -164,7 +164,7 @@ describe_current do
           local_errors << event
         end
 
-        @bearer.stubs(:oauthbearer_set_token_failure).raises(RuntimeError, "closing client")
+        @bearer.stubs(:oauthbearer_set_token_failure).raises(RuntimeError, "failure report refused")
       end
 
       it "publishes both errors and does not let either escape the callback" do
@@ -177,6 +177,32 @@ describe_current do
           @tracked_errors.last[:type]
         )
         assert_instance_of(RuntimeError, @tracked_errors.last[:error])
+      end
+    end
+
+    describe "when the bearer is closing" do
+      before do
+        @tracked_errors = []
+
+        @monitor.subscribe("oauthbearer.token_refresh") do
+          raise StandardError, "token endpoint down"
+        end
+
+        local_errors = @tracked_errors
+
+        @monitor.subscribe("error.occurred") do |event|
+          local_errors << event
+        end
+
+        @bearer.stubs(:closed?).returns(true)
+        @bearer.expects(:oauthbearer_set_token_failure).never
+      end
+
+      it "publishes the refresh error but does not report, because close would hang on it" do
+        @callback.call(@rd_config, @bearer_name)
+
+        assert_equal(1, @tracked_errors.size)
+        assert_equal("callbacks.oauthbearer_token_refresh.error", @tracked_errors.first[:type])
       end
     end
 
@@ -197,7 +223,7 @@ describe_current do
           end
         end
 
-        @bearer.stubs(:oauthbearer_set_token_failure).raises(RuntimeError, "closing client")
+        @bearer.stubs(:oauthbearer_set_token_failure).raises(RuntimeError, "failure report refused")
       end
 
       it "keeps the subscriber error inside the callback" do

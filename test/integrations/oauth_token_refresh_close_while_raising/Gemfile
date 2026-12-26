@@ -1,0 +1,11 @@
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+
+gem "waterdrop", path: ENV.fetch("WATERDROP_GEM_DIR", nil)
+
+# Pinned to the oldest supported rdkafka on purpose: there, close joins the polling thread while
+# holding the lock the failure report needs, so a report to a closing client hangs the shutdown.
+# rdkafka 0.32.4 moved that join outside the lock and fixed the hang upstream, so only 0.32.3
+# reproduces what this scenario guards against.
+gem "karafka-rdkafka", "0.32.3"
