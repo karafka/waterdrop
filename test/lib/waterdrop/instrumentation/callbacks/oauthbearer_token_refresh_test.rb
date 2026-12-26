@@ -47,6 +47,8 @@ describe_current do
         @monitor.subscribe("error.occurred") do |event|
           local_errors << event
         end
+
+        @bearer.stubs(:oauthbearer_set_token_failure)
       end
 
       it "expect to contain in, notify and continue as we do not want to crash rdkafka" do
@@ -165,11 +167,43 @@ describe_current do
         @bearer.stubs(:oauthbearer_set_token_failure).raises(RuntimeError, "closing client")
       end
 
-      it "still publishes the refresh error and does not let the error escape the callback" do
+      it "publishes both errors and does not let either escape the callback" do
         @callback.call(@rd_config, @bearer_name)
 
-        assert_equal(1, @tracked_errors.size)
+        assert_equal(2, @tracked_errors.size)
         assert_equal("callbacks.oauthbearer_token_refresh.error", @tracked_errors.first[:type])
+        assert_equal(
+          "callbacks.oauthbearer_set_token_failure.error",
+          @tracked_errors.last[:type]
+        )
+        assert_instance_of(RuntimeError, @tracked_errors.last[:error])
+      end
+    end
+
+    describe "when a subscriber raises on the failure-report error" do
+      before do
+        @tracked_errors = []
+
+        @monitor.subscribe("oauthbearer.token_refresh") do
+          raise StandardError, "token endpoint down"
+        end
+
+        local_errors = @tracked_errors
+
+        @monitor.subscribe("error.occurred") do |event|
+          local_errors << event
+          if event[:type] == "callbacks.oauthbearer_set_token_failure.error"
+            raise "subscriber down"
+          end
+        end
+
+        @bearer.stubs(:oauthbearer_set_token_failure).raises(RuntimeError, "closing client")
+      end
+
+      it "keeps the subscriber error inside the callback" do
+        @callback.call(@rd_config, @bearer_name)
+
+        assert_equal(2, @tracked_errors.size)
       end
     end
   end

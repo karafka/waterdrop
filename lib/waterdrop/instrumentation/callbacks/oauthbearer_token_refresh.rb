@@ -49,11 +49,23 @@ module WaterDrop
           # with a NUL byte, and the published event already carries the message. A failure
           # reported after the listener already set a token keeps that token but schedules a
           # new refresh and reports an authentication error, repeating while the listener keeps
-          # raising. Errors here (e.g. a closing client) must not bubble up either.
+          # raising. An error from reporting the failure (e.g. a closing client) is published
+          # too, and an error from that publish must not bubble up either: it would crash the
+          # rdkafka background thread.
           begin
             @bearer.oauthbearer_set_token_failure(e.class.to_s)
-          rescue
-            nil
+          rescue => e
+            begin
+              @monitor.instrument(
+                "error.occurred",
+                caller: self,
+                error: e,
+                producer_id: @producer_id,
+                type: "callbacks.oauthbearer_set_token_failure.error"
+              )
+            rescue
+              nil
+            end
           end
         end
       end
