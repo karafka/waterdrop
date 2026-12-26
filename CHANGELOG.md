@@ -8,7 +8,7 @@
 - [Fix] Close a `:thread` polling producer fully when `#close` is called from one of its callbacks (e.g. a `message.acknowledged` or `error.occurred` listener), by handing the close over to another thread as the `:fd` mode does. It used to raise `ThreadError` and leave the producer stuck in `:closing`, and with `karafka-rdkafka` `0.32.4` or older the rdkafka client was never destroyed and the process could crash at exit.
 - [Fix] An invalid `wait_timeout_on_transaction_abort` value now raises `InvalidConfigurationError` instead of `KeyError`.
 - [Fix] The error message for an invalid transactional offset commit message now names only `#topic` and `#partition`, the methods the contract checks.
-- [Fix] Retry OAUTHBEARER token refreshes about 10 seconds after the token provider listener raises, instead of never requesting a new token again.
+- [Fix] Retry OAUTHBEARER token refreshes about 10 seconds after the token provider listener raises, instead of never requesting a token again. If the listener had already set a token, that token is kept but refreshes and authentication failures repeat about every 10 seconds while it keeps raising.
 
 ## v2.10.13 (2026-12-15)
 - [Change] Require `karafka-rdkafka` `>=` `0.32.3`, which keeps a statistics payload with a duplicate broker name (e.g. `localhost:9093/bootstrap`) from raising `JSON::ParserError` under json 3.x and killing the polling thread.

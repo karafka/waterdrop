@@ -71,10 +71,10 @@ describe_current do
           local_errors << event
         end
 
-        @bearer.expects(:oauthbearer_set_token_failure).with("token endpoint down")
+        @bearer.expects(:oauthbearer_set_token_failure).with("StandardError")
       end
 
-      it "reports the error message to librdkafka so it asks for a new token again" do
+      it "reports the error class to librdkafka so it asks for a new token again" do
         @callback.call(@rd_config, @bearer_name)
 
         assert_equal(1, @tracked_errors.size)
@@ -82,16 +82,52 @@ describe_current do
       end
     end
 
-    describe "when the listener raises with an empty message" do
+    describe "when the listener raises an error whose message contains a NUL byte" do
       before do
         @monitor.subscribe("oauthbearer.token_refresh") do
-          raise StandardError, ""
+          raise StandardError, "body \x00 with binary"
         end
 
         @bearer.expects(:oauthbearer_set_token_failure).with("StandardError")
       end
 
-      it "reports the error class because librdkafka rejects an empty reason" do
+      it "reports the class, because librdkafka refuses strings with a NUL byte" do
+        @callback.call(@rd_config, @bearer_name)
+      end
+    end
+
+    describe "when the listener raises an anonymous error with an empty message" do
+      before do
+        @anonymous_error = Class.new(StandardError)
+
+        @monitor.subscribe("oauthbearer.token_refresh") do
+          raise @anonymous_error.new("")
+        end
+
+        @bearer.expects(:oauthbearer_set_token_failure).with(@anonymous_error.to_s)
+      end
+
+      it "reports a non-empty reason, because librdkafka refuses an empty one" do
+        @callback.call(@rd_config, @bearer_name)
+      end
+    end
+
+    describe "when the listener raises an error whose message raises" do
+      before do
+        @broken_message_error = Class.new(StandardError) do
+          def message
+            raise "message unavailable"
+          end
+        end
+
+        @monitor.subscribe("oauthbearer.token_refresh") do
+          raise @broken_message_error.new
+        end
+
+        @bearer.expects(:oauthbearer_set_token_failure).with(@broken_message_error.to_s)
+      end
+
+      it "reports the class without touching the message" do
         @callback.call(@rd_config, @bearer_name)
       end
     end
@@ -104,10 +140,10 @@ describe_current do
         end
 
         @bearer.expects(:oauthbearer_set_token_failure).with("endpoint down")
-        @bearer.expects(:oauthbearer_set_token_failure).with("boom")
+        @bearer.expects(:oauthbearer_set_token_failure).with("StandardError")
       end
 
-      it "reports the raised error too, so librdkafka keeps retrying" do
+      it "reports the raised error as a second failure too" do
         @callback.call(@rd_config, @bearer_name)
       end
     end
@@ -129,7 +165,7 @@ describe_current do
         @bearer.stubs(:oauthbearer_set_token_failure).raises(RuntimeError, "closing client")
       end
 
-      it "still publishes the refresh error and does not crash the rdkafka thread" do
+      it "still publishes the refresh error and does not let the error escape the callback" do
         @callback.call(@rd_config, @bearer_name)
 
         assert_equal(1, @tracked_errors.size)

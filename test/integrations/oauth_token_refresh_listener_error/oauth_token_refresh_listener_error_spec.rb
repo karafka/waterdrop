@@ -59,7 +59,7 @@ end
 auth_errors = errors.select { |error| error.first == "librdkafka.error" }
 
 unless auth_errors.size == 1 &&
-    auth_errors.first.last.include?("Failed to acquire SASL OAUTHBEARER token: token endpoint down")
+    auth_errors.first.last.include?("Failed to acquire SASL OAUTHBEARER token: StandardError")
   puts "FAIL: expected one librdkafka.error reporting the token failure to librdkafka"
   exit(1)
 end
