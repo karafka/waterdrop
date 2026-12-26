@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 # When the OAUTHBEARER token listener is running while the producer closes and then raises, the
-# callback must not report the failure to that closing producer: on rdkafka 0.32.3 close joins
-# the polling thread while holding the lock the report needs, so reporting hangs the shutdown
-# forever. A closing producer needs no new token anyway. The refresh error is still published
-# and close finishes as soon as the listener returns.
+# callback must not report the failure to that closing producer: on karafka-rdkafka 0.32.3
+# close joins the polling thread while holding the lock the report needs, so reporting hangs
+# the shutdown forever. A closing producer needs no new token anyway. The refresh error is
+# still published and close finishes as soon as the listener returns.
 #
 # The polling mode is :thread, because its polling thread is the one running the callback and
 # waiting for it during close. The close runs in its own thread, like shutdown paths that do not
@@ -90,7 +90,7 @@ end
 
 # Give the callback a moment to publish anything it still wants to, so the checks below are
 # deterministic: without the guard, reporting to a client that is already gone publishes a
-# second error right after close returns (rdkafka >= 0.32.4) or hangs close (rdkafka 0.32.3)
+# second error right after close returns (karafka-rdkafka >= 0.32.4) or hangs close (0.32.3)
 sleep(1)
 
 refresh_errors = errors.select { |error| error.first == "callbacks.oauthbearer_token_refresh.error" }
