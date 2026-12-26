@@ -34,9 +34,8 @@ module WaterDrop
             bearer: @bearer,
             caller: self
           )
-        # This runs from the rdkafka thread, thus we want to safe-guard it and prevent absolute
-        # crashes even if the instrumentation code fails. If it would bubble-up, it could crash
-        # the rdkafka background thread
+        # The instrumentation runs user listeners we do not control, so safe-guard it: an error
+        # here would unwind out of the native poll call
         rescue => e
           @monitor.instrument(
             "error.occurred",
