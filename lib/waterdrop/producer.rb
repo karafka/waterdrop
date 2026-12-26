@@ -86,6 +86,9 @@ module WaterDrop
       # Messages re-buffered after a failed flush. Kept apart from @messages because they have
       # already passed through middleware and must not be transformed again on the next flush.
       @requeued = []
+      # Batches of flushes that failed inside a user transaction, each with the count of its
+      # messages dispatched before the failure. Re-buffered into @requeued when it ends.
+      @transaction_unflushed = []
 
       # Instrument producer creation for global listeners
       class_monitor.instrument(
@@ -261,6 +264,7 @@ module WaterDrop
           @messages_mutex.synchronize do
             @messages = []
             @requeued = []
+            @transaction_unflushed = []
           end
         end
 
