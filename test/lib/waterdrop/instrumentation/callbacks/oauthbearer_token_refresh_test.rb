@@ -4,7 +4,8 @@ describe_current do
   before do
     @bearer = OpenStruct.new(name: "test_bearer", closed?: false)
     @monitor = WaterDrop::Instrumentation::Monitor.new
-    @callback = described_class.new(@bearer, @monitor)
+    @logger = Logger.new(File::NULL)
+    @callback = described_class.new(@bearer, @monitor, @logger)
     @rd_config = Rdkafka::Config.new
     @bearer_name = "test_bearer"
   end
@@ -209,6 +210,7 @@ describe_current do
     describe "when a subscriber raises on the failure-report error" do
       before do
         @tracked_errors = []
+        @logged_errors = []
 
         @monitor.subscribe("oauthbearer.token_refresh") do
           raise StandardError, "token endpoint down"
@@ -223,10 +225,48 @@ describe_current do
           end
         end
 
+        @logger.stubs(:error).with { |*args| @logged_errors << args }
+
         @bearer.stubs(:oauthbearer_set_token_failure).raises(RuntimeError, "failure report refused")
       end
 
       it "keeps the subscriber error inside the callback" do
+        @callback.call(@rd_config, @bearer_name)
+
+        assert_equal(2, @tracked_errors.size)
+      end
+
+      it "logs the subscriber error, because the logger is the last resort" do
+        @callback.call(@rd_config, @bearer_name)
+
+        assert_equal(1, @logged_errors.size)
+        assert_match(/RuntimeError: subscriber down/, @logged_errors.first.join)
+      end
+    end
+
+    describe "when the logger raises on the last-resort report" do
+      before do
+        @tracked_errors = []
+
+        @monitor.subscribe("oauthbearer.token_refresh") do
+          raise StandardError, "token endpoint down"
+        end
+
+        local_errors = @tracked_errors
+
+        @monitor.subscribe("error.occurred") do |event|
+          local_errors << event
+          if event[:type] == "callbacks.oauthbearer_set_token_failure.error"
+            raise "subscriber down"
+          end
+        end
+
+        @logger.stubs(:error).raises(RuntimeError, "logger down")
+
+        @bearer.stubs(:oauthbearer_set_token_failure).raises(RuntimeError, "failure report refused")
+      end
+
+      it "keeps the logger error inside the callback" do
         @callback.call(@rd_config, @bearer_name)
 
         assert_equal(2, @tracked_errors.size)

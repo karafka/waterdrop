@@ -9,9 +9,12 @@ module WaterDrop
         #   we need to have a reference to call `#oauthbearer_set_token` or
         #   `#oauthbearer_set_token_failure` upon the event.
         # @param monitor [WaterDrop::Instrumentation::Monitor] monitor we are using
-        def initialize(bearer, monitor)
+        # @param logger [Object] logger we use as a last resort when reporting on the monitor
+        #   fails
+        def initialize(bearer, monitor, logger)
           @bearer = bearer
           @monitor = monitor
+          @logger = logger
         end
 
         # Upon receiving of this event, user is required to invoke either `#oauthbearer_set_token`
@@ -57,8 +60,9 @@ module WaterDrop
           # so there the call is only pointless.
           return if @bearer.closed?
 
-          # An error from reporting the failure is published too, and an error from that
-          # publish must not bubble up either: it would crash the rdkafka background thread.
+          # An error from reporting the failure is published too. If that publish fails, the
+          # logger is the last resort, and an error from it must not bubble up either: it would
+          # crash the rdkafka background thread.
           begin
             @bearer.oauthbearer_set_token_failure(e.class.to_s)
           rescue => e
@@ -70,8 +74,17 @@ module WaterDrop
                 producer_id: @producer_id,
                 type: "callbacks.oauthbearer_set_token_failure.error"
               )
-            rescue
-              nil
+            rescue => e
+              # The logger is the last resort: the monitor just failed on this error. Its own
+              # error has nothing left to report to, so it stays here.
+              begin
+                @logger.error(
+                  "Could not publish the error from reporting the OAUTHBEARER token refresh " \
+                  "failure (#{e.class}: #{e.message})"
+                )
+              rescue
+                nil
+              end
             end
           end
         end
