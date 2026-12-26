@@ -291,4 +291,44 @@ describe_current do
       producer&.close
     end
   end
+
+  describe "the oauth token refresh callback logger" do
+    before do
+      @logged_errors = []
+      @logger = Logger.new(File::NULL)
+      @logger.stubs(:error).with { |*args| @logged_errors << args }
+
+      @oauth_producer = build(:producer, logger: @logger)
+      # Building the client is what registers the callback with the producer's logger
+      @oauth_client = @oauth_producer.client
+
+      @oauth_producer.monitor.subscribe("oauthbearer.token_refresh") do
+        raise StandardError, "token endpoint down"
+      end
+
+      @oauth_producer.monitor.subscribe("error.occurred") do |event|
+        if event[:type] == "callbacks.oauthbearer_set_token_failure.error"
+          raise "subscriber down"
+        end
+      end
+
+      @oauth_client.stubs(:oauthbearer_set_token_failure)
+        .raises(RuntimeError, "failure report refused")
+    end
+
+    after { @oauth_producer.close }
+
+    it "expect to log both errors on the producer's logger when the report cannot be published" do
+      ::Karafka::Core::Instrumentation.oauthbearer_token_refresh_callbacks.call(
+        Rdkafka::Config.new,
+        @oauth_client.name
+      )
+
+      lines = @logged_errors.map(&:join).grep(/OAUTHBEARER/)
+
+      assert_equal(1, lines.size)
+      assert_match(/RuntimeError: subscriber down/, lines.first)
+      assert_match(/RuntimeError: failure report refused/, lines.first)
+    end
+  end
 end
