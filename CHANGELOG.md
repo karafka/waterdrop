@@ -5,7 +5,7 @@
 - **[Breaking]** `ConnectionPool.with` and `.transaction` without a global pool raise `ConnectionPoolNotConfiguredError` instead of `RuntimeError`; the Datadog listener raises `UnsupportedCaseError` instead of `ArgumentError` on an unknown metric scope. Both inherit from `BaseError`.
 - [Change] Deprecate `WaterDrop::Errors::MessageInvalidError` and keep it as an alias of `InvalidMessageError`, because Karafka 2.6.1 Pro Scheduled Messages use the old name. Use `InvalidMessageError` instead.
 - [Change] Normalize the contract error messages: each one starts with `must`, minimum values use `greater than or equal to`, and boolean checks report `must be true or false`. Specs that match the exact error text may need updating.
-- [Fix] Close a `:thread` polling producer fully when `#close` is called from one of its callbacks. It used to raise `ThreadError` and leave the producer stuck in `:closing`, and with `karafka-rdkafka` `0.32.4` or older the rdkafka client was never destroyed and the process could crash at exit.
+- [Fix] Close a `:thread` polling producer fully when `#close` is called from one of its callbacks. It used to raise `ThreadError` and leave the producer stuck in `:closing`, and with `karafka-rdkafka` `0.32.4` or older the process could crash at exit.
 - [Fix] An invalid `wait_timeout_on_transaction_abort` value now raises `InvalidConfigurationError` instead of `KeyError`.
 - [Fix] The error message for an invalid transactional offset commit message now names only `#topic` and `#partition`, the methods the contract checks.
 
