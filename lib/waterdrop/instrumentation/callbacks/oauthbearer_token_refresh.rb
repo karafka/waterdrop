@@ -42,6 +42,19 @@ module WaterDrop
             producer_id: @producer_id,
             type: "callbacks.oauthbearer_token_refresh.error"
           )
+
+          # librdkafka will not request another token until the current refresh is resolved, so
+          # report the failure and it asks again in about 10 seconds instead of never asking
+          # again. The reason is the error class: librdkafka refuses empty strings and strings
+          # with a NUL byte, and the published event already carries the message. A failure
+          # reported after the listener already set a token keeps that token but schedules a
+          # new refresh and reports an authentication error, repeating while the listener keeps
+          # raising. Errors here (e.g. a closing client) must not bubble up either.
+          begin
+            @bearer.oauthbearer_set_token_failure(e.class.to_s)
+          rescue
+            nil
+          end
         end
       end
     end
