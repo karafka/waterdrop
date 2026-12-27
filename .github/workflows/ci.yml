@@ -30,20 +30,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby:
-          - '4.1'
-          - '4.0'
-          - '3.4'
-          - '3.3'
-          - 'jruby-10.0'
+        # PRs run the newest and oldest supported stable Rubies; the nightly run covers all of them
+        ruby: ${{ github.event_name == 'pull_request' && fromJSON('["4.1", "3.3", "jruby-10.0"]') || fromJSON('["4.1", "4.0", "3.4", "3.3", "jruby-10.0"]') }}
         polling_mode:
           - 'thread'
           - 'fiber'
         include:
-          - ruby: '3.4'
+          - ruby: '4.1'
             polling_mode: 'thread'
             coverage: 'true'
-          - ruby: '3.4'
+          - ruby: '4.1'
             polling_mode: 'fiber'
             coverage: 'true'
     steps:
