@@ -1,6 +1,6 @@
 #!/usr/bin/env ruby
 
-# Runner to run integration specs
+# Runner to run integration specs in parallel
 
 # All integration specs run with their own bundler context to avoid dependency conflicts.
 # All WaterDrop integration specs are pristine by default since they use isolated Gemfiles.
@@ -12,6 +12,17 @@ require "pathname"
 require "tmpdir"
 
 ROOT_PATH = Pathname.new(File.expand_path(File.join(File.dirname(__FILE__), "../")))
+
+# How many scenarios run at the same time. macOS runners have fewer cores and JRuby boots a new JVM
+# for each scenario, so both get a lower default.
+# Can be overridden with SPECS_CONCURRENCY to tune it without code changes.
+CONCURRENCY = Integer(
+  ENV.fetch("SPECS_CONCURRENCY") do
+    (RUBY_ENGINE == "jruby" || RbConfig::CONFIG["host_os"].include?("darwin")) ? 2 : 3
+  end
+)
+
+raise ArgumentError, "SPECS_CONCURRENCY must be at least 1" if CONCURRENCY < 1
 
 # How may bytes do we want to keep from the stdout in the buffer for when we need to print it
 MAX_BUFFER_OUTPUT = 307_200
@@ -42,8 +53,9 @@ class Scenario
   end
 
   # Starts running given scenario in a separate process
+  # It gets its own process group, so #kill also reaches the processes started by its shell
   def start
-    @stdin, @stdout, @stderr, @wait_thr = Open3.popen3(init_and_build_cmd)
+    @stdin, @stdout, @stderr, @wait_thr = Open3.popen3(init_and_build_cmd, pgroup: true)
     @started_at = current_time
   end
 
@@ -55,13 +67,7 @@ class Scenario
   # @return [Boolean] did this scenario finished or is it still running
   def finished?
     # If the thread is running too long, kill it
-    if current_time - @started_at > MAX_RUN_TIME
-      begin
-        Process.kill("TERM", pid)
-      # It may finish right after we want to kill it, that's why we ignore this
-      rescue Errno::ESRCH
-      end
-    end
+    kill if current_time - @started_at > MAX_RUN_TIME
 
     # We read it so it won't grow as we use our default logger that prints to both test.log and
     # to stdout. Otherwise after reaching the buffer size, it would hang
@@ -72,6 +78,14 @@ class Scenario
     @stdout_tail = @stdout_tail[-MAX_BUFFER_OUTPUT..-1] || @stdout_tail
 
     !@wait_thr.alive?
+  end
+
+  # Kills all the processes of this scenario
+  def kill
+    Process.kill("KILL", -pid)
+  # It may finish right before we want to kill it (macOS reports that as EPERM)
+  rescue Errno::ESRCH, Errno::EPERM
+    nil
   end
 
   # @return [Boolean] did this scenario finish successfully or not
@@ -221,19 +235,33 @@ puts "Running #{scenarios.size} scenarios"
 
 install_scenario_gems(specs)
 
+scenarios_queue = scenarios.dup
+active_scenarios = []
 finished_scenarios = []
 
-scenarios.each do |scenario|
-  scenario.start
+# On JRuby an untrapped signal ends the process without running the ensure below
+%w[INT TERM].each { |signal| trap(signal) { exit(1) } }
 
-  # Wait for this scenario to finish before moving to the next one
-  until scenario.finished?
+begin
+  while finished_scenarios.size < scenarios.size
+    while active_scenarios.size < CONCURRENCY && !scenarios_queue.empty?
+      scenario = scenarios_queue.shift
+      scenario.start
+      active_scenarios << scenario
+    end
+
     sleep(0.1)
-  end
 
-  scenario.report
-  scenario.close
-  finished_scenarios << scenario
+    active_scenarios.select(&:finished?).each do |scenario|
+      scenario.report
+      scenario.close
+      active_scenarios.delete(scenario)
+      finished_scenarios << scenario
+    end
+  end
+ensure
+  # Scenarios are outside of our process group, so an interrupt of the runner does not reach them
+  active_scenarios.each(&:kill)
 end
 
 # Report longest scenarios
