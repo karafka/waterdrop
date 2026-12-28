@@ -2,10 +2,11 @@
 
 describe_current do
   before do
+    @producer_id = SecureRandom.uuid
     @bearer = OpenStruct.new(name: "test_bearer", closed?: false)
     @monitor = WaterDrop::Instrumentation::Monitor.new
     @logger = Logger.new(File::NULL)
-    @callback = described_class.new(@bearer, @monitor, @logger)
+    @callback = described_class.new(@producer_id, @bearer, @monitor, @logger)
     @rd_config = Rdkafka::Config.new
     @bearer_name = "test_bearer"
   end
@@ -82,6 +83,7 @@ describe_current do
 
         assert_equal(1, @tracked_errors.size)
         assert_equal("callbacks.oauthbearer_token_refresh.error", @tracked_errors.first[:type])
+        assert_equal(@producer_id, @tracked_errors.first[:producer_id])
       end
     end
 
@@ -178,6 +180,9 @@ describe_current do
           @tracked_errors.last[:type]
         )
         assert_instance_of(RuntimeError, @tracked_errors.last[:error])
+        @tracked_errors.each do |event|
+          assert_equal(@producer_id, event[:producer_id])
+        end
       end
     end
 

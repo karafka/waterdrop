@@ -5,13 +5,15 @@ module WaterDrop
     module Callbacks
       # Callback that is triggered when oauth token needs to be refreshed.
       class OauthbearerTokenRefresh
+        # @param producer_id [String]
         # @param bearer [Rdkafka::Producer] given rdkafka instance. It is needed as
         #   we need to have a reference to call `#oauthbearer_set_token` or
         #   `#oauthbearer_set_token_failure` upon the event.
         # @param monitor [WaterDrop::Instrumentation::Monitor] monitor we are using
         # @param logger [Object] logger we use as a last resort when reporting on the monitor
         #   fails
-        def initialize(bearer, monitor, logger)
+        def initialize(producer_id, bearer, monitor, logger)
+          @producer_id = producer_id
           @bearer = bearer
           @monitor = monitor
           @logger = logger
