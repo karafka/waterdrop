@@ -127,6 +127,7 @@ module WaterDrop
           ::Karafka::Core::Instrumentation.oauthbearer_token_refresh_callbacks.add(
             producer.id,
             Instrumentation::Callbacks::OauthbearerTokenRefresh.new(
+              producer.id,
               client,
               monitor,
               producer.config.logger

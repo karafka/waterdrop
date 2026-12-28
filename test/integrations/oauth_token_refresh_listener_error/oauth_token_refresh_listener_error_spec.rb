@@ -3,7 +3,8 @@
 # When the OAUTHBEARER token listener raises, WaterDrop reports the failure to librdkafka, so it
 # requests a new token about 10 seconds later instead of never asking again. The error is still
 # published as callbacks.oauthbearer_token_refresh.error and librdkafka reports the failure as a
-# librdkafka.error authentication error.
+# librdkafka.error authentication error. The refresh error event carries the id of the producer
+# whose refresh failed.
 #
 # The test broker has no SASL listener. Without a token the producer never connects to it, so
 # the token refresh errors are the only ones.
@@ -35,7 +36,7 @@ producer = WaterDrop::Producer.new do |config|
 end
 
 producer.monitor.subscribe("error.occurred") do |event|
-  errors << [event[:type], event[:error].to_s]
+  errors << [event[:type], event[:error].to_s, event[:producer_id]]
 end
 
 # Building the client triggers the first token refresh request
@@ -51,15 +52,16 @@ end
 
 refresh_errors = errors.select { |error| error.first == "callbacks.oauthbearer_token_refresh.error" }
 
-unless refresh_errors.size == 1 && refresh_errors.first.last == "token endpoint down"
-  puts "FAIL: expected one callbacks.oauthbearer_token_refresh.error with the listener message"
+unless refresh_errors.size == 1 && refresh_errors.first[1] == "token endpoint down" &&
+    refresh_errors.first[2] == producer.id
+  puts "FAIL: expected one refresh error with the listener message and the producer id"
   exit(1)
 end
 
 auth_errors = errors.select { |error| error.first == "librdkafka.error" }
 
 unless auth_errors.size == 1 &&
-    auth_errors.first.last.include?("Failed to acquire SASL OAUTHBEARER token: StandardError")
+    auth_errors.first[1].include?("Failed to acquire SASL OAUTHBEARER token: StandardError")
   puts "FAIL: expected one librdkafka.error reporting the token failure to librdkafka"
   exit(1)
 end
