@@ -331,4 +331,40 @@ describe_current do
       assert_match(/RuntimeError: failure report refused/, lines.first)
     end
   end
+
+  describe "the oauth token refresh callback producer id" do
+    before do
+      @tracked_errors = []
+
+      @oauth_producer = build(:producer)
+      # Building the client is what registers the callback with the producer's id
+      @oauth_client = @oauth_producer.client
+
+      @oauth_producer.monitor.subscribe("oauthbearer.token_refresh") do
+        raise StandardError, "token endpoint down"
+      end
+
+      @oauth_producer.monitor.subscribe("error.occurred") do |event|
+        @tracked_errors << event
+      end
+
+      @oauth_client.stubs(:oauthbearer_set_token_failure)
+    end
+
+    after { @oauth_producer.close }
+
+    it "expect the refresh error event to carry the producer id" do
+      ::Karafka::Core::Instrumentation.oauthbearer_token_refresh_callbacks.call(
+        Rdkafka::Config.new,
+        @oauth_client.name
+      )
+
+      event = @tracked_errors.find do |event|
+        event[:type] == "callbacks.oauthbearer_token_refresh.error"
+      end
+
+      refute_nil(event, "expected a refresh error event")
+      assert_equal(@oauth_producer.id, event[:producer_id])
+    end
+  end
 end

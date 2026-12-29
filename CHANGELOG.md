@@ -9,6 +9,7 @@
 - [Fix] An invalid `wait_timeout_on_transaction_abort` value now raises `InvalidConfigurationError` instead of `KeyError`.
 - [Fix] The error message for an invalid transactional offset commit message now names only `#topic` and `#partition`, the methods the contract checks.
 - [Fix] Retry OAUTHBEARER token refreshes about 10 seconds after the token provider listener raises, instead of stopping for good. A raise after a set token keeps it but repeats refreshes and authentication errors. Reporting errors are published as `callbacks.oauthbearer_set_token_failure.error`.
+- [Fix] The error events of a failed OAUTHBEARER token refresh now report the id of the producer whose refresh failed, instead of always `nil`.
 - [Fix] Stop a flush that fails mid-batch inside a transaction that then commits from sending the messages dispatched before the failure again with the next flush. `error.occurred` of a `produce_many_sync` or `flush_sync` failing inside a `transaction` block lists them in `dispatched`.
 
 ## v2.10.13 (2026-12-15)
