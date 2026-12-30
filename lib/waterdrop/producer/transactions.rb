@@ -294,8 +294,9 @@ module WaterDrop
       # first produce still in flight can therefore reach a coordinator that does not yet consider
       # the transaction started. The abort then fails with a fatal `INVALID_TXN_STATE`, or - if the
       # response lands only as the abort runs - it skips `EndTxn` and reports success while the
-      # coordinator keeps the transaction open, fencing the producer when that transaction times
-      # out. See https://github.com/confluentinc/librdkafka/issues/4849
+      # coordinator keeps the transaction open. A later transaction usually closes it; only if no
+      # other one completes before `transaction.timeout.ms` is the producer fenced. See
+      # https://github.com/confluentinc/librdkafka/issues/4849
       #
       # A delivered message proves its partition completed registration, and that alone puts the
       # transaction in an `ongoing` state at the coordinator - so a single acknowledged delivery is

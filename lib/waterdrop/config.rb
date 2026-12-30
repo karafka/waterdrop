@@ -108,8 +108,9 @@ module WaterDrop
     #   still in flight can therefore hit a coordinator that does not consider the transaction
     #   started yet, failing the abort with a fatal `INVALID_TXN_STATE`. The abort can also fail
     #   silently: if the `AddPartitionsToTxn` response lands only as the abort runs, librdkafka
-    #   skips `EndTxn` and reports success while the coordinator keeps the transaction open. That
-    #   open transaction times out and fences the producer, so a later transaction is fenced.
+    #   skips `EndTxn` and reports success while the coordinator keeps the transaction open. A
+    #   later transaction usually closes that open one; only if none completes before
+    #   `transaction.timeout.ms` does the coordinator time it out and fence the producer.
     #   See https://github.com/confluentinc/librdkafka/issues/4849 (fixed upstream in
     #   https://github.com/confluentinc/librdkafka/pull/5678, planned for its 2.17.0 release).
     #
