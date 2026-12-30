@@ -106,12 +106,16 @@ module WaterDrop
     #   ongoing at the coordinator once the `AddPartitionsToTxn` **response** arrives, but it sends
     #   `EndTxn` as soon as that request has merely been **sent**. Aborting with the first produce
     #   still in flight can therefore hit a coordinator that does not consider the transaction
-    #   started yet, failing the abort with a fatal `INVALID_TXN_STATE`.
-    #   See https://github.com/confluentinc/librdkafka/issues/4849
+    #   started yet, failing the abort with a fatal `INVALID_TXN_STATE`. The abort can also fail
+    #   silently: if the `AddPartitionsToTxn` response lands only as the abort runs, librdkafka
+    #   skips `EndTxn` and reports success while the coordinator keeps the transaction open. That
+    #   open transaction times out and fences the producer, so a later transaction is fenced.
+    #   See https://github.com/confluentinc/librdkafka/issues/4849 (fixed upstream in
+    #   https://github.com/confluentinc/librdkafka/pull/5678, planned for its 2.17.0 release).
     #
     #   A single acknowledged delivery proves its partition completed registration, and that alone
     #   makes the coordinator accept `EndTxn` - no matter how many partitions the transaction spans.
-    #   So waiting for one delivery before aborting closes the race.
+    #   So waiting for one delivery before aborting closes the race and prevents both outcomes.
     #
     #   It is off by default because it changes abort semantics: waiting for that ack means the
     #   first message is actually **delivered** (aborted, so invisible to `read_committed`

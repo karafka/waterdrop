@@ -292,8 +292,10 @@ module WaterDrop
       # `AddPartitionsToTxn` **response** comes back, but it fires `EndTxn` as soon as that request
       # has merely been **sent** (it gates on `txn_req_cnt`, bumped on send). Aborting with the
       # first produce still in flight can therefore reach a coordinator that does not yet consider
-      # the transaction started, which fails the abort with a fatal `INVALID_TXN_STATE`. See
-      # https://github.com/confluentinc/librdkafka/issues/4849
+      # the transaction started. The abort then fails with a fatal `INVALID_TXN_STATE`, or - if the
+      # response lands only as the abort runs - it skips `EndTxn` and reports success while the
+      # coordinator keeps the transaction open, fencing the producer when that transaction times
+      # out. See https://github.com/confluentinc/librdkafka/issues/4849
       #
       # A delivered message proves its partition completed registration, and that alone puts the
       # transaction in an `ongoing` state at the coordinator - so a single acknowledged delivery is
