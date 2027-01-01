@@ -31,6 +31,8 @@ require "logger"
 
 coverage = !ENV.key?("GITHUB_WORKFLOW")
 coverage = true if ENV["GITHUB_COVERAGE"] == "true"
+# Coverage runs only on Ruby 4.1. The Gemfile does not install SimpleCov on other versions
+coverage = false unless RUBY_ENGINE == "ruby" && RUBY_VERSION.start_with?("4.1.")
 
 # Used to point out to Kafka location
 # Useful when we run tests on non-local clusters for extended testing
