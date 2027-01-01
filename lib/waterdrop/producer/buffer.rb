@@ -3,6 +3,18 @@
 module WaterDrop
   class Producer
     # Component for buffered operations
+    #
+    # The buffer belongs to the producer, not to a transaction: messages buffered but not flushed
+    # in a transaction that aborts stay in the buffer and go out with a later flush.
+    #
+    # A flush that fails partway through its batch inside a transaction re-buffers its messages
+    # when the transaction ends: on commit only those not dispatched before the failure (the
+    # dispatched ones are committed), on abort all of them.
+    #
+    # @note A client reload purges the whole buffer and emits `buffer.purged`, the batches of
+    #   failed flushes included. With `reload_on_transaction_fatal_error` (default) it runs when a
+    #   transaction fails on a librdkafka error not listed in `non_reloadable_errors`, and with
+    #   `reload_on_idempotent_fatal_error` on a fatal error of an idempotent producer.
     module Buffer
       # Adds given message into the internal producer buffer without flushing it to Kafka
       #
@@ -165,11 +177,21 @@ module WaterDrop
       rescue Errors::ProduceManyError, Errors::ProducerClosedError => e
         # A dispatch failed partway through the batch, either on an inline error or because a
         # concurrent close stopped it. Re-buffer the messages that never reached librdkafka so a
-        # partial failure does not silently drop valid buffered messages. For a transactional
-        # producer the whole batch is rolled back (nothing is visible to consumers), so all of it is
-        # restored; for a regular producer `e.dispatched` holds the handles already created, so only
-        # the remainder is restored.
-        requeue_unflushed(transactional? ? data_for_dispatch : data_for_dispatch.drop(e.dispatched.size))
+        # partial failure does not silently drop valid buffered messages. For a regular producer
+        # `e.dispatched` holds the handles already created, so only the remainder is restored. The
+        # transaction `produce_many_*` opened for this flush alone has already been aborted, so all
+        # of it is restored. Inside a user transaction, its outcome decides whether the dispatched
+        # messages reach consumers, so the re-buffer waits until it ends (see
+        # #transactional_requeue_unflushed).
+        if transaction_open?
+          @buffer_mutex.synchronize do
+            @messages_mutex.synchronize do
+              @transaction_unflushed << [data_for_dispatch, e.dispatched.size]
+            end
+          end
+        else
+          requeue_unflushed(transactional? ? data_for_dispatch : data_for_dispatch.drop(e.dispatched.size))
+        end
 
         raise
       rescue Errors::InvalidMessageError, Errors::InvalidConfigurationError
@@ -205,6 +227,27 @@ module WaterDrop
 
         @buffer_mutex.synchronize do
           @messages_mutex.synchronize { @requeued.unshift(*messages) }
+        end
+      end
+
+      # Re-buffers the batches of the flushes that failed inside the user transaction that has just
+      # ended. A commit made the messages dispatched before each failure visible, so sending them
+      # again would duplicate them and only the rest is restored. An abort rolled them back, so all
+      # of each batch is restored.
+      #
+      # @param committed [Boolean] did the transaction commit
+      def transactional_requeue_unflushed(committed)
+        return if @transaction_unflushed.empty?
+
+        @buffer_mutex.synchronize do
+          @messages_mutex.synchronize do
+            messages = @transaction_unflushed.flat_map do |batch, dispatched|
+              committed ? batch.drop(dispatched) : batch
+            end
+
+            @transaction_unflushed = []
+            @requeued.unshift(*messages)
+          end
         end
       end
     end

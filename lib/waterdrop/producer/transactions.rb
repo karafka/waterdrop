@@ -29,6 +29,12 @@ module WaterDrop
       # with a transaction. One transaction per single dispatch and for `produce_many` it will be
       # a single transaction wrapping all messages dispatches (not one per message).
       #
+      # The buffer is producer-level, not transaction-scoped: an abort does not discard messages
+      # buffered but not flushed, they go out with a later flush. A flush failing inside the
+      # transaction re-buffers what the transaction outcome did not deliver (see {Buffer}). A client
+      # reload after a librdkafka error (`reload_on_transaction_fatal_error`) purges the whole
+      # buffer.
+      #
       # @return Block result or `nil` in case of early break/return
       #
       # @example Simple transaction
@@ -58,6 +64,8 @@ module WaterDrop
         return yield if @transaction_mutex.owned?
 
         @transaction_mutex.synchronize do
+          committed = false
+
           ensure_active!
 
           transactional_instrument(:finished) do
@@ -85,7 +93,12 @@ module WaterDrop
             end
 
             with_transactional_error_handling(:commit) do
-              transactional_instrument(:committed) { client.commit_transaction }
+              transactional_instrument(:committed) do
+                client.commit_transaction
+                # Set before the `committed` listeners run, so an error raised by one of them does
+                # not re-buffer what has been committed
+                committed = true
+              end
             end
 
             # Reset attempts counter on successful transaction commit
@@ -136,6 +149,10 @@ module WaterDrop
             # transaction: otherwise a committed transaction would leave its handle (and everything
             # the delivery report references) pinned to the producer until the next one begins.
             @transaction_first_handle = nil
+
+            # After the rescue above, so a client reload there purges these batches with the rest
+            # of the buffer
+            transactional_requeue_unflushed(committed)
           end
         end
       end
@@ -202,6 +219,12 @@ module WaterDrop
       end
 
       private
+
+      # @return [Boolean] true if the current thread runs a transaction that has begun and was not
+      #   aborted yet
+      def transaction_open?
+        @transaction_open && @transaction_mutex.owned?
+      end
 
       # Runs provided code with a transaction wrapper if transactions are enabled.
       # This allows us to simplify the async and sync batch dispatchers because we can ensure that
