@@ -44,10 +44,10 @@ jobs:
           - 'thread'
           - 'fiber'
         include:
-          - ruby: '3.4'
+          - ruby: '4.1'
             polling_mode: 'thread'
             coverage: 'true'
-          - ruby: '3.4'
+          - ruby: '4.1'
             polling_mode: 'fiber'
             coverage: 'true'
     steps:
